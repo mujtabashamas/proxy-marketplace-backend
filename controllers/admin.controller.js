@@ -1,10 +1,7 @@
 const userModel = require("../models/user.model");
 const transferModel = require("../models/transfer.model");
 const paymentModel = require("../models/payment.model");
-// payment.model might not be needed if amount is on transferModel
-// import { paymentModel } from "@/models/payment.model";
 const transactionModel = require("../models/transaction.model");
-const authenticateAdmin = require("../service/adminAuthentication");
 const { getNowPaymentsToken, getUserBalance } = require("../service/nowpayment.service");
 const digitalProductModel = require("../models/digital.product.model");
 const modemModel = require("../models/modem.model");
@@ -314,7 +311,7 @@ const handleGetServer = async (req, res) => {
 }
 
 const handleCreateServer = async (req, res) => {
-  const body = await request.json();
+  const body = req.body;
   try {
     // Basic validation
     const requiredFields = ["name", "url", "username", "password"];
@@ -494,8 +491,8 @@ const handleDeleteServer = async (req, res) => {
 }
 
 const handleGet = async (req, res) => {
-  const { searchParams } = new URL(req.url);
-  const q = searchParams.get("q");
+  const { q } = req.query;
+
   let users;
   if (q) {
     users = await userModel
@@ -521,7 +518,7 @@ const handleGet = async (req, res) => {
 }
 
 const handlePost = async (req, res) => {
-  const body = await req.json();
+  const body = req.body;
   if (!body.email || !body.name) {
     return res.status(400).json(
       { message: "Missing required fields (email, name)" }
@@ -565,15 +562,14 @@ const handlePost = async (req, res) => {
 }
 
 const handlePut = async (req, res) => {
-  const { searchParams } = new URL(req.url);
-  const userId = searchParams.get("userId");
+  const { userId } = req.query;
   if (!userId) {
     return res.status(400).json(
       { message: "User ID is required for update" }
     );
   }
 
-  const updateBody = await req.json();
+  const updateBody = req.body;
   const updateData = {};
 
   // Map name to fullName if provided
@@ -622,8 +618,7 @@ const handlePut = async (req, res) => {
 }
 
 const handleDelete = async (req, res) => {
-  const { searchParams } = new URL(req.url);
-  const userId = searchParams.get("userId");
+  const { userId } = req.query;
   if (!userId) {
     return res.status(400).json(
       { message: "User ID is required for deletion" }
@@ -637,7 +632,7 @@ const handleDelete = async (req, res) => {
 
   let password = null;
   try {
-    const body = await req.json();
+    const body = req.body;
     password = body.password;
   } catch (e) {
     return res.status(400).json(
@@ -1509,14 +1504,10 @@ const applySettings = async (req, res) => {
 
 const getPayment = async (req, res) => {
   try {
-    const { searchParams } = new URL(req.url);
+    const { status, userId } = req.query;
 
     // --- Filtering Logic ---
     const baseFilter = {};
-    const status = searchParams.get("status");
-    const userId = searchParams.get("userId");
-    // Add more filters as needed (e.g., date range, currency)
-    // const currency = searchParams.get('currency');
 
     if (
       status &&
@@ -1604,14 +1595,7 @@ const getPortInfo = async (req, res) => {
       return authResult; // Return the error response
     }
 
-    const { searchParams } = new URL(req.url);
-    const portID = searchParams.get("portId");
-    const serverId = searchParams.get("serverId");
-    const modemId = searchParams.get("modemId");
-    const userId = searchParams.get("userId");
-    const startDate = searchParams.get("startDate");
-    const endDate = searchParams.get("endDate");
-    const searchQuery = searchParams.get("query");
+    const { portID, serverId, modemId, userId, startDate, endDate, searchQuery } = req.query;
 
     // If a specific port is requested
     if (portID) {
@@ -2133,8 +2117,7 @@ const deletePort = async (req, res) => {
       return authResult; // Return the error response
     }
 
-    const { searchParams } = new URL(req.url);
-    const portID = searchParams.get("portID");
+    const { portID } = req.query;
 
     if (!portID) {
       return res.json(
@@ -2433,9 +2416,7 @@ const getAssignPorts = async (req, res) => {
       return authResult; // Return the error response
     }
 
-    const { searchParams } = new URL(req.url);
-    const portId = searchParams.get("portId");
-    const userId = searchParams.get("userId");
+    const { portId, userId } = req.query;
 
     // If portId is provided, get assignment status for that port
     if (portId) {
@@ -2539,7 +2520,7 @@ const archievePort = async (req, res) => {
   }
 
   try {
-    const body = await req.json();
+    const body = req.body;
     const { portID, archieved } = body;
 
     if (!portID) {
@@ -2579,22 +2560,6 @@ const archievePort = async (req, res) => {
 // GET all products
 const getProducts = async (req, res) => {
   try {
-    const cookieStore = await cookies();
-    const auth_token = cookieStore.get("auth_token")?.value;
-
-    if (!auth_token) {
-      return res.status(401).json(
-        { data: null, error: true, message: "Unauthorized" },
-      );
-    }
-
-    const decoded = jwt.verify(auth_token, process.env.JWT_SECRET);
-    if (!decoded || !decoded.userId) {
-      return res.status(401).json(
-        { data: null, error: true, message: "Unauthorized" },
-      );
-    }
-
     let products = await productModel.find({}).sort({ createdAt: -1 });
 
     let availablePorts = 0;
@@ -2635,21 +2600,7 @@ const getProducts = async (req, res) => {
 // POST new product
 const createProduct = async (req, res) => {
   try {
-    const auth_token = req.cookies?.auth_token;
-    if (!auth_token) {
-      return res.status(401).json(
-        { data: null, error: true, message: "Unauthorized" },
-      );
-    }
-
-    const decoded = jwt.verify(auth_token, process.env.JWT_SECRET);
-    if (!decoded || !decoded.userId) {
-      return res.status(401).json(
-        { data: null, error: true, message: "Unauthorized" },
-      );
-    }
-
-    const body = await request.json();
+    const body = req.body;
 
     let availablePorts = 0;
     let totalPorts = 0;
@@ -2706,23 +2657,8 @@ const createProduct = async (req, res) => {
 
 const getSingleProduct = async (req, res) => {
   try {
-    const cookieStore = await cookies();
-    const auth_token = cookieStore.get("auth_token")?.value;
-
-    if (!auth_token) {
-      return res.status(401).json(
-        { data: null, error: true, message: "Unauthorized" },
-      );
-    }
-
-    const decoded = jwt.verify(auth_token, process.env.JWT_SECRET);
-    if (!decoded || !decoded.userId) {
-      return res.status(401).json(
-        { data: null, error: true, message: "Unauthorized" },
-      );
-    }
-
-    const product = await productModel.findById(params.id);
+    const { id } = req.params;
+    const product = await productModel.findById(id);
 
     if (!product) {
       return res.status(404).json(
@@ -2743,27 +2679,11 @@ const getSingleProduct = async (req, res) => {
 }
 
 // PUT update product
-const updateProduct = async (request, { params }) => {
+const updateProduct = async (request, res) => {
   try {
-    const cookieStore = await cookies();
-    const auth_token = cookieStore.get("auth_token")?.value;
+    const body = request.body;
 
-    if (!auth_token) {
-      return res.status(401).json(
-        { data: null, error: true, message: "Unauthorized" },
-      );
-    }
-
-    const decoded = jwt.verify(auth_token, process.env.JWT_SECRET);
-    if (!decoded || !decoded.userId) {
-      return res.status(401).json(
-        { data: null, error: true, message: "Unauthorized" },
-      );
-    }
-
-    const body = await request.json();
-
-    const { id } = await params;
+    const { id } = request.params;
 
     let availablePorts = 0;
     let totalPorts = 0;
@@ -2824,25 +2744,11 @@ const updateProduct = async (request, { params }) => {
 }
 
 // DELETE product
-const deleteProduct = async (request, { params }) => {
+const deleteProduct = async (request, res) => {
   try {
-    const cookieStore = await cookies();
-    const auth_token = cookieStore.get("auth_token")?.value;
+    const { id } = request.params;
 
-    if (!auth_token) {
-      return res.status(401).json(
-        { data: null, error: true, message: "Unauthorized" },
-      );
-    }
-
-    const decoded = jwt.verify(auth_token, process.env.JWT_SECRET);
-    if (!decoded || !decoded.userId) {
-      return res.status(401).json(
-        { data: null, error: true, message: "Unauthorized" },
-      );
-    }
-
-    const product = await productModel.findByIdAndDelete(params.id);
+    const product = await productModel.findByIdAndDelete(id);
 
     if (!product) {
       return res.status(404).json(
@@ -2938,8 +2844,7 @@ const getUnassignedServers = async (req, res) => {
     return res.status(401).json({ message, data, error });
   }
 
-  const { searchParams } = new URL(req.url);
-  const searchQuery = searchParams.get("query");
+  const { searchQuery } = req.query;
 
   try {
 
@@ -3005,8 +2910,7 @@ const createServerPort = async (req, res) => {
       return authResult; // Return the error response
     }
 
-    const body = await req.json();
-    let { bandlimin, bandlimout, bw_quota, QUOTA_TYPE, assignedServers } = body;
+    let { bandlimin, bandlimout, bw_quota, QUOTA_TYPE, assignedServers } = req.body;
 
     const server = await serverModel.findById(assignedServers);
 
@@ -3113,7 +3017,6 @@ const getSetting = async (req, res) => {
 }
 
 const updateSetting = async (req, res) => {
-  const body = await req.json();
   let setting = await settingModel.findOne();
   if (!setting) {
     setting = await settingModel.create({});
@@ -3126,7 +3029,7 @@ const updateSetting = async (req, res) => {
     downloadLimit,
     quota,
     quotaType,
-  } = body;
+  } = req.body;
   // if (daily !== undefined) setting.pricing.daily = daily;
   // if (weekly !== undefined) setting.pricing.weekly = weekly;
   // if (monthly !== undefined) setting.pricing.monthly = monthly;
@@ -3178,12 +3081,7 @@ const getTransactions = async (req, res) => {
     }
 
     // Get query parameters
-    const { searchParams } = new URL(req.url);
-    const page = parseInt(searchParams.get("page") || "1");
-    const limit = parseInt(searchParams.get("limit") || "20");
-    const status = searchParams.get("status");
-    const type = searchParams.get("type");
-    const userId = searchParams.get("userId");
+    const { page, limit, status, type, userId } = req.query;
 
     // Build the query
     const query = {};
@@ -3233,12 +3131,12 @@ const getTransactions = async (req, res) => {
 const getTransfer = async (req, res) => {
   try {
 
-    const { searchParams } = new URL(req.url);
+    const { status, userId } = req.query;
 
     // --- Filtering Logic ---
     const filter = {};
-    const status = searchParams.get("status");
-    const userId = searchParams.get("userId");
+    if (status) filter.status = status;
+    if (userId) filter.userId = userId;
     // Add more filters as needed (e.g., date range)
     // const startDate = searchParams.get('startDate');
     // const endDate = searchParams.get('endDate');

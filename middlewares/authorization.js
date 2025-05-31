@@ -17,25 +17,6 @@ const authenticate = async (req, res, next) => {
       return res.status(401).json({ message: 'User not found', data: null, error: true });
     }
 
-    // Check if session is still active and update last activity
-    if (user.activeSession && user.activeSession.isActive) {
-      const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
-
-      if (user.activeSession.lastActivity < fiveMinutesAgo) {
-        // Session expired, clear it
-        user.activeSession = {
-          isActive: false,
-          deviceId: null,
-          lastActivity: null
-        };
-        await user.save();
-      } else {
-        // Update last activity
-        user.activeSession.lastActivity = new Date();
-        await user.save();
-      }
-    }
-
     req.user = user;
     next();
   } catch (error) {

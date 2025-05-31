@@ -1,13 +1,13 @@
 const express = require("express");
 const router = express.Router();
-
+const adminAuth = require('../middlewares/adminAuthorization.js');
 const {
-    getAnalytics, 
-    getDigitalProducts, 
-    createDigitalProducts, 
-    updateDigitalProducts, 
+    getAnalytics,
+    getDigitalProducts,
+    createDigitalProducts,
+    updateDigitalProducts,
     archiveDigitalProducts,
-    getUsersBalance, 
+    getUsersBalance,
     updateUserBalance,
     getModem, deleteModem, resetByUsb, rebootModem,
     archieveModem, applySettings, getPayment,
@@ -22,57 +22,57 @@ const {
     getUsers, updateUser, createUser, deleteUser
 } = require('../controllers/admin.controller.js');
 
-router.get('/analytics', getAnalytics);
+router.get('/analytics', adminAuth, getAnalytics);
 
-router.get('/digital-product', getDigitalProducts);
-router.post('/digital-product', createDigitalProducts);
-router.put('/digital-product', updateDigitalProducts);
-router.patch('/digital-product', archiveDigitalProducts);
+router.get('/digital-product', adminAuth, getDigitalProducts);
+router.post('/digital-product', adminAuth, createDigitalProducts);
+router.put('/digital-product', adminAuth, updateDigitalProducts);
+router.patch('/digital-product', adminAuth, archiveDigitalProducts);
 
-router.get('/get-users-balance', getUsersBalance);
-router.post('/get-users-balance', updateUserBalance);
+router.get('/get-users-balance', adminAuth, getUsersBalance);
+router.post('/get-users-balance', adminAuth, updateUserBalance);
 
-router.get('/modem', getModem);
-router.delete('/modem', deleteModem);
-router.post('/modem/reset-by-usb', resetByUsb);
-router.post('/modem/reboot', rebootModem);
-router.post('/modem/archieve', archieveModem);
-router.post('/modem/apply-settings', applySettings);
+router.get('/modem', adminAuth, getModem);
+router.delete('/modem', adminAuth, deleteModem);
+router.post('/modem/reset-by-usb', adminAuth, resetByUsb);
+router.post('/modem/reboot', adminAuth, rebootModem);
+router.post('/modem/archieve', adminAuth, archieveModem);
+router.post('/modem/apply-settings', adminAuth, applySettings);
 
-router.get('/payment', getPayment);
+router.get('/payment', adminAuth, getPayment);
 
-router.get('/port', getPortInfo);
-router.post('/port', createPort);
-router.delete('/port', deletePort);
-router.post('/port/reset-ip', resetIP)
-router.post('/port/assign', assignPorts);
-router.get('/port/assign', getAssignPorts);
-router.post('/port/archieve', archievePort);
+router.get('/port', adminAuth, getPortInfo);
+router.post('/port', adminAuth, createPort);
+router.delete('/port', adminAuth, deletePort);
+router.post('/port/reset-ip', adminAuth, resetIP)
+router.post('/port/assign', adminAuth, assignPorts);
+router.get('/port/assign', adminAuth, getAssignPorts);
+router.post('/port/archieve', adminAuth, archievePort);
 
-router.post('/product', createProduct);
-router.get('/product', getProducts);
-router.get('/product/:id', getSingleProduct);
-router.post('/product/:id', updateProduct);
-router.delete('/product/:id', deleteProduct);
+router.post('/product', adminAuth, createProduct);
+router.get('/product', adminAuth, getProducts);
+router.get('/product/:id', adminAuth, getSingleProduct);
+router.post('/product/:id', adminAuth, updateProduct);
+router.delete('/product/:id', adminAuth, deleteProduct);
 
-router.get('/server', getServers);
-router.post('/server', createServer);
-router.put('/server', updateServer);
-router.delete('/server', deleteServer);
-router.get('/server/unassigned-servers', getUnassignedServers);
-router.get('/server/sync-all', syncAllServers);
-router.post('/server/ports', createServerPort);
+router.get('/server', adminAuth, getServers);
+router.post('/server', adminAuth, createServer);
+router.put('/server', adminAuth, updateServer);
+router.delete('/server', adminAuth, deleteServer);
+router.get('/server/unassigned-servers', adminAuth, getUnassignedServers);
+router.get('/server/sync-all', adminAuth, syncAllServers);
+router.post('/server/ports', adminAuth, createServerPort);
 
-router.get('/setting', getSetting);
-router.patch('/setting', updateSetting);
+router.get('/setting', adminAuth, getSetting);
+router.patch('/setting', adminAuth, updateSetting);
 
-router.get('/transaction', getTransactions);
+router.get('/transaction', adminAuth, getTransactions);
 
-router.get('/transfer', getTransfer);
+router.get('/transfer', adminAuth, getTransfer);
 
-router.get('/user', getUsers)
-router.post('/user', createUser)
-router.put('/user', updateUser)
-router.delete('/user', deleteUser)
+router.get('/user', adminAuth, getUsers)
+router.post('/user', adminAuth, createUser)
+router.put('/user', adminAuth, updateUser)
+router.delete('/user', adminAuth, deleteUser)
 
 module.exports = router;

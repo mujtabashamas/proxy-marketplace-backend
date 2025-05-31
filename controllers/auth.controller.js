@@ -140,12 +140,7 @@ const forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
 
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(404).json(
-        { message: "User not found", data: null, error: "User not found" },
-      );
-    }
+    const user = req.user;
 
     if (user.resetCodeExpiry && user.resetCodeExpiry > new Date()) {
       return res.status(400).json(
@@ -179,10 +174,10 @@ const resetPassword = async (req, res) => {
   try {
     const { resetCode, password, confirmPassword } = await req.body;
 
-    const user = await User.findOne({ resetCode });
+    const user = req.user;
     if (!user) {
       return res.status(404).json(
-        { message: "Reset code not found", data: null, error: "Reset code not found" },
+        { message: "User not found", data: null, error: "User not found" },
       );
     }
 
@@ -227,38 +222,6 @@ const updatePassword = async (req, res) => {
   const SALT_ROUNDS = 10;
 
   try {
-    const authToken = req.cookies.auth_token;
-
-    if (!authToken) {
-      return res.status(401).json({
-        message: "Unauthorized: Missing token",
-        data: null,
-        error: "MISSING_TOKEN",
-      });
-    }
-
-    let decoded;
-    try {
-      decoded = jwt.verify(authToken, process.env.JWT_SECRET);
-    } catch (jwtError) {
-      console.error("JWT Verification Error:", jwtError.message);
-      return res.status(401).json({
-        message: `Unauthorized: ${jwtError.message}`,
-        data: null,
-        error: "INVALID_TOKEN",
-      });
-    }
-
-    const userId = decoded?.userId;
-
-    if (!userId) {
-      return res.status(401).json({
-        message: "Unauthorized: Invalid token payload",
-        data: null,
-        error: "INVALID_PAYLOAD",
-      });
-    }
-
     const { currentPassword, newPassword, newPasswordConfirm } = req.body;
 
     if (!currentPassword || !newPassword || !newPasswordConfirm) {
@@ -268,7 +231,7 @@ const updatePassword = async (req, res) => {
       });
     }
 
-    const user = await User.findById(userId);
+    const user = req.user;
     if (!user) {
       return res.status(404).json({
         message: "User not found",
@@ -333,42 +296,9 @@ const updatePassword = async (req, res) => {
 
 const updateProfile = async (req, res) => {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  let userId; // So it's accessible in the catch block
 
   try {
-    const auth_token = req.cookies.auth_token;
-
-    if (!auth_token) {
-      return res.status(401).json({
-        message: "Unauthorized: Missing token",
-        data: null,
-        error: "MISSING_TOKEN",
-      });
-    }
-
-    let decoded;
-    try {
-      decoded = jwt.verify(auth_token, process.env.JWT_SECRET);
-    } catch (jwtError) {
-      console.error("JWT Verification Error:", jwtError.message);
-      return res.status(401).json({
-        message: `Unauthorized: ${jwtError.message}`,
-        data: null,
-        error: "INVALID_TOKEN",
-      });
-    }
-
-    if (!decoded || !decoded.userId) {
-      return res.status(401).json({
-        message: "Unauthorized: Invalid token payload",
-        data: null,
-        error: "INVALID_PAYLOAD",
-      });
-    }
-
-    userId = decoded.userId;
-
-    const currentUser = await User.findById(userId);
+    const currentUser = req.user;
     if (!currentUser) {
       return res.status(404).json({
         message: "User associated with token not found",
@@ -463,29 +393,7 @@ const updateProfile = async (req, res) => {
 
 const verifyToken = async (req, res) => {
   try {
-    const token = req.cookies.auth_token;
-
-    if (!token) {
-      return res.status(401).json({
-        message: "Unauthorized",
-        data: null,
-        error: "Unauthorized",
-      });
-    }
-
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-    const user = await User
-      .findById(decoded.userId)
-      .select("-password -resetCode -resetCodeExpiry");
-
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found",
-        data: null,
-        error: "Invalid token",
-      });
-    }
+    const user = req.user;
 
     return res.status(200).json({
       message: "Token is valid",

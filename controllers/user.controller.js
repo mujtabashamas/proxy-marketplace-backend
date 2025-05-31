@@ -11,114 +11,102 @@ const {
   getUserBalance,
   createPayment, getPaymentStatus
 } = require("../service/nowpayment.service");
-const jwt = require("jsonwebtoken");
-const authenticateUser = require("../service/adminAuthentication");
 
 const getPort = async (req, res) => {
-    try {
-      const authResult = await authenticateUser(req);
-  
-      if (!authResult.isValid) {
-        return authResult; // Return the error response
-      }
-    
-      const portID = req.query.portID;
-      const startDate = req.query.startDate;
-      const endDate = req.query.endDate;
-  
-      if (!portID) {
-        return res.status(400).json(
-          { message: "Port ID is required", data: null, error: true }
-        );
-      }
-      const digitalProduct = await DigitalProduct.findOne({
-        portID,
-      });
-      console.log(digitalProduct);
-  
-      if (digitalProduct && digitalProduct.length <= 0) {
-        return res.status(400).json(
-          { message: "No port found", data: null, error: true }
-        );
-      }
-  
-      console.log(digitalProduct.serverId);
-      const server = await Server.findById(digitalProduct.serverId);
-      const auth = {
-        username: server.username,
-        password: server.password,
-        baseURL: server.url,
-      };
-      // Get basic port info - find which modem has this port
-      const modems = await Modem.find({
-        sourceServer: digitalProduct.serverId,
-      });
-  
-      // Find the port in the modem's proxies array
-      const modem = modems[0];
-  
-      // Get all port information
-      const ipRotationLog = await ProxySDK.getIPRotationLog(auth, modem.imei);
-      let bandwidth;
-      if (!startDate || !endDate) {
-        bandwidth = await ProxySDK.getPortBandwidth(auth, portID);
-      } else {
-        bandwidth = await ProxySDK.getPortBandwidth(
-          auth,
-          portID,
-          startDate,
-          endDate
-        );
-      }
-      const topHosts = await ProxySDK.getTopHosts(auth, portID);
-  
-      if (modems.length === 0) {
-        return res.status(404).json(
-          { message: "Port not found", data: null, error: true }
-        );
-      }
-  
-      const result = {
-        message: "Port information retrieved successfully",
-        data: {
-          port: digitalProduct,
-          modem: {
-            _id: modem?._id,
-            imei: modem?.imei,
-            nick: modem?.nick,
-          },
-          ipRotationLog: ipRotationLog.data,
-          bandwidth: bandwidth.data,
-          topHosts: topHosts.data,
-        },
-        error: null,
-      };
-  
-      console.log(result);
-  
-      return res.status(200).json({
-        message: result.message,
-        data: result.data,
-        error: false,
-      });
-    } catch (error) {
-      console.error(`Error processing port request:`, error);
-      return res.status(500).json(
-        {
-          message: "Internal Server Error",
-          data: null,
-          error: error.message || "Unknown error occurred",
-        }
+  try {
+    const user = req.user;
+    if (!user) {
+      return res.status(404).json({ message: "User not found", data: null, error: true });
+    }
+
+    const portID = req.query.portID;
+    const startDate = req.query.startDate;
+    const endDate = req.query.endDate;
+
+    if (!portID) {
+      return res.status(400).json(
+        { message: "Port ID is required", data: null, error: true }
       );
     }
+    const digitalProduct = await DigitalProduct.findOne({
+      portID,
+    });
+    console.log(digitalProduct);
+
+    if (digitalProduct && digitalProduct.length <= 0) {
+      return res.status(400).json(
+        { message: "No port found", data: null, error: true }
+      );
+    }
+
+    console.log(digitalProduct.serverId);
+    const server = await Server.findById(digitalProduct.serverId);
+    const auth = {
+      username: server.username,
+      password: server.password,
+      baseURL: server.url,
+    };
+    // Get basic port info - find which modem has this port
+    const modems = await Modem.find({
+      sourceServer: digitalProduct.serverId,
+    });
+
+    // Find the port in the modem's proxies array
+    const modem = modems[0];
+
+    // Get all port information
+    const ipRotationLog = await ProxySDK.getIPRotationLog(auth, modem.imei);
+    let bandwidth;
+    if (!startDate || !endDate) {
+      bandwidth = await ProxySDK.getPortBandwidth(auth, portID);
+    } else {
+      bandwidth = await ProxySDK.getPortBandwidth(
+        auth,
+        portID,
+        startDate,
+        endDate
+      );
+    }
+    const topHosts = await ProxySDK.getTopHosts(auth, portID);
+
+    if (modems.length === 0) {
+      return res.status(404).json(
+        { message: "Port not found", data: null, error: true }
+      );
+    }
+
+    return res.status(200).json({
+      message: "Port information retrieved successfully",
+      data: {
+        port: digitalProduct,
+        modem: {
+          _id: modem?._id,
+          imei: modem?.imei,
+          nick: modem?.nick,
+        },
+        ipRotationLog: ipRotationLog.data,
+        bandwidth: bandwidth.data,
+        topHosts: topHosts.data,
+      },
+      error: false,
+    });
+  } catch (error) {
+    console.error(`Error processing port request:`, error);
+    return res.status(500).json(
+      {
+        message: "Internal Server Error",
+        data: null,
+        error: error.message || "Unknown error occurred",
+      }
+    );
   }
+}
 
 const createPort = async (req, res) => {
   try {
-    const authResult = await authenticateUser(req);
-
-    if (!authResult.isValid) {
-      return authResult; // Return the error response
+    const user = req.user;
+    if (!user) {
+      return res.status(404).json({ message: "User not found", data: null, error: true });
     }
 
     const {
@@ -221,7 +209,7 @@ const createPort = async (req, res) => {
 
       if (existingProduct) {
         // Update existing digital product
-        await digitalProductModel.findByIdAndUpdate(existingProduct._id, {
+        await DigitalProduct.findByIdAndUpdate(existingProduct._id, {
           $set: digitalProductData,
         });
       } else {
@@ -268,66 +256,64 @@ const createPort = async (req, res) => {
 }
 
 const resetIP = (req, res) => {
-    try {
-      // Check authentication
-      const authResult = authenticateUser(req);
-  
-      if (!authResult.isValid) {
-        return authResult; // Return the error response
-      }
-  
-      // Parse request body
-      const imei = req.body.imei;
-  
-      // Validate request parameters
-      if (!imei) {
-        return res.status(400).json({ error: "IMEI is required" });
-      }
-  
-      const modem = Modem.findOne({ imei: imei });
-  
-      if (!modem) {
-        return res.status(404).json({ error: "Modem not found" });
-      }
-  
-      const server = Server.findOne({ _id: modem.sourceServer });
-  
-      // Get auth configuration from environment variables
-      const auth = {
-        baseURL: server.url,
-        username: server.username,
-        password: server.password,
-      };
-  
-      console.log(auth, imei);
-  
-      // Call the resetIP function
-      const result = ProxySDK.resetIP(auth, imei);
-  
-      // Handle the response
-      if (result.error) {
-        return res.status(500).json(
-          { error: result.message, details: result.error },
-        );
-      }
-  
-      console.log(result);
-  
-      return res.status(200).json({
-        success: true,
-        message: result.message,
-        data: result.data,
-      });
-    } catch (error) {
-      console.error("Error in reset IP route:", error);
+  try {
+    const user = req.user;
+    if (!user) {
+      return res.status(404).json({ message: "User not found", data: null, error: true });
+    }
+
+    // Parse request body
+    const imei = req.body.imei;
+
+    // Validate request parameters
+    if (!imei) {
+      return res.status(400).json({ error: "IMEI is required" });
+    }
+
+    const modem = Modem.findOne({ imei: imei });
+
+    if (!modem) {
+      return res.status(404).json({ error: "Modem not found" });
+    }
+
+    const server = Server.findOne({ _id: modem.sourceServer });
+
+    // Get auth configuration from environment variables
+    const auth = {
+      baseURL: server.url,
+      username: server.username,
+      password: server.password,
+    };
+
+    console.log(auth, imei);
+
+    // Call the resetIP function
+    const result = ProxySDK.resetIP(auth, imei);
+
+    // Handle the response
+    if (result.error) {
       return res.status(500).json(
-        { error: "Failed to reset IP", details: error.message },
+        { error: result.message, details: result.error },
       );
     }
+
+    console.log(result);
+
+    return res.status(200).json({
+      success: true,
+      message: result.message,
+      data: result.data,
+    });
+  } catch (error) {
+    console.error("Error in reset IP route:", error);
+    return res.status(500).json(
+      { error: "Failed to reset IP", details: error.message },
+    );
   }
+}
 
 module.exports = {
-    getPort,
-    createPort,
-    resetIP,
+  getPort,
+  createPort,
+  resetIP,
 }

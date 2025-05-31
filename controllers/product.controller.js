@@ -5,26 +5,7 @@ const User = require("../models/user.model.js");
 
 const authenticateUser = async (req, res) => {
   try {
-    const auth_token = req.cookies.auth_token;
-
-    if (!auth_token) {
-      return res.status(401).json({
-        message: "Unauthorized: Missing token",
-        data: null,
-        error: true,
-      });
-    }
-
-    const decoded = jwt.verify(auth_token, process.env.JWT_SECRET);
-    if (!decoded?.userId) {
-      return res.status(401).json({
-        message: "Unauthorized: Invalid token",
-        data: null,
-        error: true,
-      });
-    }
-
-    const user = await User.findById(decoded.userId);
+    const user = req.user;
     if (!user) {
       return res.status(404).json({
         message: "User not found",

@@ -8,21 +8,11 @@ const {
   getUserBalance,
   createPayment, getPaymentStatus
 } = require("../service/nowpayment.service");
-const jwt = require("jsonwebtoken");
+const packages = require("../constants/packages.json");
 
 const createPaymentFromAdmin = async (req, res) => {
   try {
-    const auth_token = req.cookies?.auth_token; const decoded = jwt.verify(auth_token, process.env.JWT_SECRET);
-
-    if (!decoded) {
-      return res.status(401).json({
-        message: "Unauthorized",
-        data: null,
-        error: "Unauthorized",
-      });
-    }
-
-    const user = await User.findById(decoded.userId);
+    const user = req.user
     if (!user) {
       return res.status(404).json({
         message: "User not found",
@@ -135,16 +125,7 @@ const createPaymentFromAdmin = async (req, res) => {
 
 const createSubscription = async (req, res) => {
   try {
-    const auth_token = req.cookies?.auth_token; const decoded = jwt.verify(auth_token, process.env.JWT_SECRET);
-
-    if (!decoded) {
-      return res.status(401).json(
-        { message: "Unauthorized", data: null, error: "Unauthorized" },
-        { status: 401 }
-      );
-    }
-
-    const user = await userModel.findById(decoded.userId);
+    const user = req.user;
     if (!user) {
       return res.status(404).json(
         { message: "User not found", data: null, error: true },
@@ -255,47 +236,12 @@ const deposits = async (req, res) => {
   let userId; // For logging in catch block
 
   try {
-    // --- 1. Authentication ---
-    const auth_token = req.cookies?.auth_token;
-    if (!auth_token) {
-      return res.status(401).json(
-        {
-          message: "Unauthorized: Missing token",
-          data: null,
-          error: "MISSING_TOKEN",
-        },
-      );
-    }
 
-    let decoded;
-    try {
-      decoded = jwt.verify(auth_token, process.env.JWT_SECRET);
-    } catch (jwtError) {
-      console.error("JWT Verification Error:", jwtError.message);
-      return res.status(401).json(
-        {
-          message: `Unauthorized: ${jwtError.message}`,
-          data: null,
-          error: "INVALID_TOKEN",
-        },
-      );
-    }
-
-    if (!decoded || !decoded.userId) {
-      return res.status(401).json(
-        {
-          message: "Unauthorized: Invalid token payload",
-          data: null,
-          error: "INVALID_PAYLOAD",
-        },
-      );
-    }
-
-    userId = decoded.userId;
+    userId = req.user._id;
 
     // --- 2. Connect DB & Verify User Exists (Optional but good practice) ---
     // Optional: Check if user still exists in DB
-    const userExists = await User.exists({ _id: userId });
+    const userExists = req.user;
     if (!userExists) {
       return res.status(404).json(
         { message: "User not found", data: null, error: "USER_NOT_FOUND" },
@@ -342,17 +288,8 @@ const deposits = async (req, res) => {
 }
 
 const newPayment = async (req, res) => {
-
   try {
-    const auth_token = req.cookies?.auth_token; const decoded = jwt.verify(auth_token, process.env.JWT_SECRET);
-
-    if (!decoded) {
-      return res.status(401).json(
-        { message: "Unauthorized", data: null, error: "Unauthorized" },
-      );
-    }
-
-    const user = await User.findById(decoded.userId);
+    const user = req.user;
     if (!user) {
       return res.status(404).json(
         { message: "User not found", data: null, error: true },
@@ -377,15 +314,7 @@ const newPayment = async (req, res) => {
 
 const getStatus = async (req, res) => {
   try {
-    const auth_token = req.cookies?.auth_token; const decoded = jwt.verify(auth_token, process.env.JWT_SECRET);
-
-    if (!decoded) {
-      return res.status(401).json(
-        { message: "Unauthorized", data: null, error: "Unauthorized" },
-      );
-    }
-
-    const user = await User.findById(decoded.userId);
+    const user = req.user;
 
     if (!user) {
       return res.status(401).json(
@@ -518,15 +447,7 @@ const getStatus = async (req, res) => {
 
 const postStatus = async (req, res) => {
   try {
-    const auth_token = req.cookies?.auth_token; const decoded = jwt.verify(auth_token, process.env.JWT_SECRET);
-
-    if (!decoded) {
-      return res.status(401).json(
-        { message: "Unauthorized", data: null, error: "Unauthorized" },
-      );
-    }
-
-    const user = await User.findById(decoded.userId);
+    const user = req.user;
 
     if (!user) {
       return res.status(404).json(
@@ -560,48 +481,8 @@ const postStatus = async (req, res) => {
 }
 
 const getUserBalanceFromAdmin = async (req, res) => {
-  let userId; // For logging in catch block
-
   try {
-    // --- 1. Authentication ---
-    const auth_token = req.cookies?.auth_token;
-    if (!auth_token) {
-      return res.status(401).json(
-        {
-          message: "Unauthorized: Missing token",
-          data: null,
-          error: "MISSING_TOKEN",
-        },
-      );
-    }
-
-    let decoded;
-    try {
-      decoded = jwt.verify(auth_token, process.env.JWT_SECRET);
-    } catch (jwtError) {
-      console.error("JWT Verification Error:", jwtError.message);
-      return res.status(401).json(
-        {
-          message: `Unauthorized: ${jwtError.message}`,
-          data: null,
-          error: "INVALID_TOKEN",
-        },
-      );
-    }
-
-    if (!decoded || !decoded.userId) {
-      return res.status(401).json(
-        {
-          message: "Unauthorized: Invalid token payload",
-          data: null,
-          error: "INVALID_PAYLOAD",
-        },
-      );
-    }
-
-    userId = decoded.userId;
-
-    const user = await User.findById(userId);
+    const user = req.user;
     if (!user) {
       return res.status(404).json(
         { message: "User not found", data: null, error: "USER_NOT_FOUND" },
@@ -627,7 +508,7 @@ const getUserBalanceFromAdmin = async (req, res) => {
     // Check for API error or missing result structure
     if (balanceResponse.error || !balanceResponse.data) {
       console.error(
-        `Failed to fetch/parse NowPayments balance for user ${userId}:`,
+        `Failed to fetch/parse NowPayments balance for user ${user._id}:`,
         balanceResponse.message || "Missing result structure"
       );
       return res.status(502).json(
@@ -687,7 +568,7 @@ const getUserBalanceFromAdmin = async (req, res) => {
     });
   } catch (error) {
     console.error(
-      `Error fetching balance for user ID ${userId || "(unknown)"}:`,
+      `Error fetching balance for user ID ${user._id || "(unknown)"}:`,
       error
     );
 

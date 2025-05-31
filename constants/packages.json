@@ -1,0 +1,62 @@
+[
+  {
+    "uniqueId": "pkg_1a2b3c",
+    "name": "Starter",
+    "price": 10,
+    "currency": "USD",
+    "durationDays": 30,
+    "description": "Perfect for individuals and small projects",
+    "features": [
+      "5 Concurrent Connections",
+      "10 Locations",
+      "100GB Bandwidth",
+      "Basic Support",
+      "HTTP/SOCKS5 Protocols",
+      "IP Rotation (Daily)"
+    ],
+    "cta": "Get Started",
+    "highlighted": false
+  },
+  {
+    "uniqueId": "pkg_4d5e6f",
+    "name": "Pro",
+    "price": 49.99,
+    "currency": "USD",
+    "durationDays": 30,
+    "description": "Best choice for businesses and teams",
+    "features": [
+      "25 Concurrent Connections",
+      "50+ Locations",
+      "500GB Bandwidth",
+      "Priority Support",
+      "HTTP/SOCKS5/HTTPS Protocols",
+      "IP Rotation (Hourly)",
+      "Advanced Dashboard",
+      "API Access"
+    ],
+    "cta": "Get Pro",
+    "highlighted": true
+  },
+  {
+    "uniqueId": "pkg_7g8h9i",
+    "name": "Enterprise",
+    "price": 119.99,
+    "currency": "USD",
+    "durationDays": 30,
+    "description": "For large companies with high demands",
+    "features": [
+      "Unlimited Connections",
+      "100+ Locations",
+      "2TB Bandwidth",
+      "24/7 Dedicated Support",
+      "All Protocols Supported",
+      "Custom IP Rotation",
+      "Advanced Dashboard",
+      "Full API Access",
+      "Dedicated IPs",
+      "Custom Solutions"
+    ],
+    "cta": "Contact Sales",
+    "highlighted": false
+  }
+]
