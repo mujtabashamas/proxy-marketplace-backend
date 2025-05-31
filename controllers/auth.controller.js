@@ -52,6 +52,7 @@ const login = async (req, res) => {
         transferId: user.transferId,
         isAdmin: user.isAdmin,
         digitalProducts: user.digitalProducts,
+        token,
       },
       message: "Login successful",
       error: null,
@@ -106,6 +107,7 @@ const register = async (req, res) => {
       transferId: newUser.transferId,
       isAdmin: newUser.isAdmin,
       digitalProducts: newUser.digitalProducts,
+      token,
     }; // token returned in response
 
     res.cookie('auth_token', token, {

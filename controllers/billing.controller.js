@@ -6,11 +6,12 @@ const {
   getNowPaymentsToken,
   createSubPartnerAccount,
   getUserBalance,
-  createPayment, getPaymentStatus
+  createPayment, getPaymentStatus,
+  createDirectPayment
 } = require("../service/nowpayment.service");
 const packages = require("../constants/packages.json");
 
-const createPaymentFromAdmin = async (req, res) => {
+const createUserPayment = async (req, res) => {
   try {
     const user = req.user
     if (!user) {
@@ -34,45 +35,13 @@ const createPaymentFromAdmin = async (req, res) => {
     }
     token = token.data;
 
-    // Create sub-partner account if not exists
-    if (!user.nowPaymentAccountId) {
-      try {
-        result = await createSubPartnerAccount(user, token);
-        if (result.error) {
-          return res.status(500).json({
-            message: result.message,
-            data: null,
-            error: true,
-          });
-        }
-        const accountId = result.data;
-        console.log("accountId :~~", result.data);
-        user.nowPaymentAccountId = accountId;
-        await user.save();
-      } catch (error) {
-        console.error("NOWPayments account creation error:", error);
-        return res.status(500).json({
-          message: "Failed to create payment account",
-          data: null,
-          error: true,
-        });
-      }
-    }
-
-    // Check balance
     try {
-      const balanceResult = await getUserBalance(user.nowPaymentAccountId);
-
-      if (balanceResult.error) {
-        return res.status(500).json({
-          message: balanceResult.message,
-          data: null,
-          error: true,
-        });
-      }
-
       // Always create a payment (remove transfer logic)
-      const paymentResult = await createPayment(user, token, price);
+      const paymentResult = await createDirectPayment({
+        price_amount: price,
+        price_currency: 'usd',
+        pay_currency: 'usdtbsc',
+      });
       if (paymentResult.error) {
         return res.status(500).json({
           message: paymentResult.message,
@@ -81,6 +50,7 @@ const createPaymentFromAdmin = async (req, res) => {
         });
       }
 
+      console.log(paymentResult);
       const paymentResp = paymentResult.data;
       // Payment logic
       const payment = await Payment.create({
@@ -192,7 +162,7 @@ const createSubscription = async (req, res) => {
       }
       const paymentResp = result.data;
       // Payment logic
-      const payment = await paymentModel.create({
+      const payment = await Payment.create({
         userId: user._id,
         amount: selectedPackage.price,
         status: paymentResp.status,
@@ -249,7 +219,7 @@ const deposits = async (req, res) => {
     }
 
     // --- 3. Fetch Finished Payments (Deposits) ---
-    const deposits = await paymentModel
+    const deposits = await Payment
       .find({
         userId: userId, // Filter by the authenticated user's ID
         status: { $in: ["finished", "waiting"] }, // Filter by status 'finished'
@@ -489,74 +459,6 @@ const getUserBalanceFromAdmin = async (req, res) => {
       );
     }
 
-    // --- 3. Check NowPayments Account ID ---
-    if (!user.nowPaymentAccountId) {
-      console.warn(`User ${userId} does not have a nowPaymentAccountId.`);
-      return res.status(200).json(
-        {
-          message:
-            "User does not have a payment account ID linked. Returning stored balance.",
-          data: { balance: user.balance, balances: {} }, // Return empty balances object
-          error: "NO_PAYMENT_ACCOUNT_ID",
-        },
-      );
-    }
-
-    // --- 4. Call NowPayments API ---
-    const balanceResponse = await getUserBalance(user.nowPaymentAccountId);
-
-    // Check for API error or missing result structure
-    if (balanceResponse.error || !balanceResponse.data) {
-      console.error(
-        `Failed to fetch/parse NowPayments balance for user ${user._id}:`,
-        balanceResponse.message || "Missing result structure"
-      );
-      return res.status(502).json(
-        {
-          message:
-            "Failed to fetch latest balance from payment provider. Returning stored balance.",
-          data: { balance: user.balance, balances: {} }, // Return empty balances object
-          error: "PROVIDER_API_ERROR",
-        },
-      );
-    }
-
-    // --- 5. Parse Balance & Update DB ---
-    // const nowPaymentsBalances = balanceResponse.data?.result?.balances; // This is now an OBJECT
-    // let targetBalanceAmount = 0; // Default to 0
-
-    // Access the balance for the primary currency (e.g., 'usdtbsc') directly by key
-    // const targetCurrency = "usdtbsc"; // Or make this configurable
-    // const targetBalanceData = nowPaymentsBalances?.[targetCurrency]; // Access using bracket notation
-
-    // if (targetBalanceData && targetBalanceData.amount !== undefined) {
-    //   const numericAmount = parseFloat(targetBalanceData.amount); // Amount might be number or string
-    //   if (!isNaN(numericAmount)) {
-    //     targetBalanceAmount = numericAmount;
-    //   } else {
-    //     console.warn(
-    //       `Could not parse balance amount '${targetBalanceData.amount}' for user ${userId} and currency ${targetCurrency}`
-    //     );
-    //   }
-    // } else {
-    //   console.log(
-    //     `No balance found for currency ${targetCurrency} for user ${userId} in NowPayments response object.`
-    //   );
-    // }
-
-    // Update the user's balance field in the database if it differs
-    // if (user.balance !== targetBalanceAmount) {
-    //   console.log(
-    //     `Updating balance for user ${userId} from ${user.balance} to ${targetBalanceAmount}`
-    //   );
-    //   user.balance = targetBalanceAmount;
-    //   await user.save();
-    // } else {
-    //   console.log(
-    //     `Balance for user ${userId} (${targetBalanceAmount}) is already up-to-date.`
-    //   );
-    // }
-
     // --- 6. Return Response ---
     return res.status(200).json({
       message: "User balance fetched successfully",
@@ -583,13 +485,31 @@ const getUserBalanceFromAdmin = async (req, res) => {
   }
 }
 
+const nowPaymentWebhook = async (req, res) => {
+  try {
+
+    console.log(req.body);
+
+    return res.status(200).json({
+      message: "Payment status updated successfully",
+      data: true,
+      error: false,
+    });
+  } catch (error) {
+    console.error("Error getting subscription status:", error);
+    return res.status(500).json(
+      { message: "Internal server error", data: null, error: true },
+    );
+  }
+}
 
 module.exports = {
-  createPaymentFromAdmin,
+  createUserPayment,
   createSubscription,
   deposits,
   newPayment,
   getStatus,
   postStatus,
-  getUserBalanceFromAdmin
+  getUserBalanceFromAdmin,
+  nowPaymentWebhook
 }

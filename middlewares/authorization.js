@@ -9,8 +9,8 @@ const authenticate = async (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token, CONSTANTS.TOKEN_SECRET);
-    const user = await userModel.findById(decoded.user._id);
+    const decoded = jwt.verify(token, CONSTANTS.JWT_SECRET);
+    const user = await userModel.findById(decoded.userId);
 
     if (!user) {
       return res.status(401).json({ message: 'User not found', data: null, error: true });

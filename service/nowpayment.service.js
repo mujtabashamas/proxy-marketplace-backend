@@ -1,10 +1,13 @@
 const axios = require("axios");
+const CONSTANTS = require("../constants");
 
 const NOW_PAYMENTS_EMAIL = process.env.NOW_PAYMENTS_EMAIL;
 const NOW_PAYMENTS_PASSWORD = process.env.NOW_PAYMENTS_PASSWORD;
 const NOW_PAYMENTS_BASE_URL = "https://api.nowpayments.io/v1";
 const NOW_PAYMENTS_API_KEY = process.env.NOW_PAYMENTS_API_KEY;
-const NOW_PAYMENT_PARTNER_ID = process.env.NOW_PAYMENT_PARTNER_ID;
+const NOW_PAYMENT_PARTNER_ID = CONSTANTS.NOW_PAYMENT_PARTNER_ID;
+const NOW_PAYMENTS_IPN_SECRET = CONSTANTS.NOW_PAYMENTS_IPN_SECRET;
+const NOW_PAYMENTS_IPN_URL = CONSTANTS.NOW_PAYMENTS_IPN_URL;
 
 const getNowPaymentsToken = async () => {
   try {
@@ -222,6 +225,44 @@ const getPaymentStatus = async (paymentId) => {
   }
 };
 
+const createDirectPayment = async (paymentData) => {
+  try {
+    const resp = await axios.post(
+      `${NOW_PAYMENTS_BASE_URL}/payment`,
+      {
+        price_amount: paymentData.price_amount,
+        price_currency: paymentData.price_currency || 'usd',
+        // pay_amount: paymentData.pay_amount,
+        pay_currency: paymentData.pay_currency || 'usdtbsc',
+        ipn_callback_url: NOW_PAYMENTS_IPN_URL,
+        // is_fixed_rate: paymentData.is_fixed_rate || false,
+        is_fee_paid_by_user: true
+      },
+      {
+        headers: {
+          'x-api-key': NOW_PAYMENTS_API_KEY,
+          'Content-Type': 'application/json',
+          // ...(paymentData.origin_ip && { 'origin-ip': paymentData.origin_ip })
+        }
+      }
+    );
+
+    const payment = resp?.data;
+    if (!payment) {
+      return { data: null, message: 'Failed to create direct payment', error: true };
+    }
+
+    return { data: payment, message: 'Direct payment created', error: false };
+  } catch (error) {
+    console.error('Direct payment error:', error?.response?.data || error.message);
+    return {
+      data: null,
+      message: error.response?.data?.message || 'Failed to create direct payment',
+      error: error.response?.data || true
+    };
+  }
+};
+
 module.exports = {
   getNowPaymentsToken,
   createSubPartnerAccount,
@@ -231,5 +272,6 @@ module.exports = {
   createPayment,
   writeOffFromSubPartner,
   getPaymentStatus,
+  createDirectPayment,
 };
 
