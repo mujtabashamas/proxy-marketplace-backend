@@ -328,20 +328,6 @@ const getStatus = async (req, res) => {
           payment.status = paymentStatus?.data?.payment_status;
           await payment.save();
 
-          let result = await getUserBalance(user.nowPaymentAccountId);
-          if (result.error) {
-            return res.status(500).json(
-              { message: result.message, data: null, error: true },
-              { status: 500 }
-            );
-          }
-
-          console.log("result", result);
-          user.balance =
-            result?.data?.find((item) => item.currency === "usdtbsc")?.amount ||
-            user.balance;
-          await user.save();
-
           return res.status(200).json({
             message: "Payment completed",
             data: {
@@ -415,76 +401,6 @@ const getStatus = async (req, res) => {
   }
 }
 
-const postStatus = async (req, res) => {
-  try {
-    const user = req.user;
-
-    if (!user) {
-      return res.status(404).json(
-        { message: "User not found", data: null, error: true },
-      );
-    }
-
-    const { paymentId, status } = req.body;
-
-    const payment = await Payment.findById(paymentId);
-    if (!payment) {
-      return res.status(404).json(
-        { message: "Payment not found", data: null, error: true },
-      );
-    }
-
-    payment.status = status;
-    await payment.save();
-
-    return res.status(200).json({
-      message: "Payment status updated successfully",
-      data: payment,
-      error: false,
-    });
-  } catch (error) {
-    console.error("Error getting subscription status:", error);
-    return res.status(500).json(
-      { message: "Internal server error", data: null, error: true },
-    );
-  }
-}
-
-const getUserBalanceFromAdmin = async (req, res) => {
-  try {
-    const user = req.user;
-    if (!user) {
-      return res.status(404).json(
-        { message: "User not found", data: null, error: "USER_NOT_FOUND" },
-      );
-    }
-
-    // --- 6. Return Response ---
-    return res.status(200).json({
-      message: "User balance fetched successfully",
-      data: {
-        balance: user.balance, // Return the updated (or current) numeric balance for the target currency
-        // balances: nowPaymentsBalances, // Return the full balances object from NowPayments
-      },
-      error: false,
-    });
-  } catch (error) {
-    console.error(
-      `Error fetching balance for user ID ${user._id || "(unknown)"}:`,
-      error
-    );
-
-    // Generic internal error
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "An unknown error occurred",
-      },
-    );
-  }
-}
-
 const nowPaymentWebhook = async (req, res) => {
   try {
 
@@ -509,7 +425,5 @@ module.exports = {
   deposits,
   newPayment,
   getStatus,
-  postStatus,
-  getUserBalanceFromAdmin,
   nowPaymentWebhook
 }
