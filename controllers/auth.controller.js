@@ -27,14 +27,32 @@ const login = async (req, res) => {
       expiresIn: "7d",
     });
 
-    // Transform user data for response
-    const userData = transformUserForResponse(user);
-
-    // Set cookie
-    setAuthCookie(res, token);
+    res.cookie('auth_token', token, {
+      domain: process.env.NEXT_PUBLIC_ENVIROMENT?.includes("prod") ? "proxymarket.io" : "localhost",
+      httpOnly: true,
+      path: '/',
+      secure: process.env.NEXT_PUBLIC_ENVIROMENT?.includes("prod"),
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 24 * 7 * 1000, // 1 week in milliseconds
+    });
 
     return res.status(200).json({
-      data: userData,
+      data: {
+        fullName: user.fullName,
+        email: user.email,
+        avatarUrl: user.avatarUrl,
+        resetCode: user.resetCode,
+        resetCodeExpiry: user.resetCodeExpiry,
+        nowPaymentAccountId: user.nowPaymentAccountId,
+        isSubscribed: user.isSubscribed,
+        subscriptionExpiryDate: user.subscriptionExpiryDate,
+        balance: user.balance,
+        package: user.package,
+        paymentId: user.paymentId,
+        transferId: user.transferId,
+        isAdmin: user.isAdmin,
+        digitalProducts: user.digitalProducts,
+      },
       message: "Login successful",
       error: null,
     });
@@ -46,100 +64,6 @@ const login = async (req, res) => {
     });
   }
 };
-
-// Helper functions
-function transformUserForResponse(user) {
-  return {
-    fullName: user.fullName,
-    email: user.email,
-    avatarUrl: user.avatarUrl,
-    // ... other non-sensitive fields
-  };
-}
-
-function setAuthCookie(res, token) {
-  const isProd = process.env.NEXT_PUBLIC_ENVIROMENT?.includes("prod");
-
-  res.cookie('auth_token', token, {
-    domain: isProd ? "proxymarket.io" : "localhost",
-    httpOnly: true,
-    path: '/',
-    secure: isProd,
-    sameSite: isProd ? 'lax' : 'strict',
-    maxAge: 604800000, // 1 week in milliseconds
-    ...(isProd && {
-      // Additional production-only settings
-    })
-  });
-}
-
-const forgotPassword = async (req, res) => {
-  try {
-    const { email } = req.body;
-
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(404).json(
-        { message: "User not found", data: null, error: "User not found" },
-      );
-    }
-
-    if (user.resetCodeExpiry && user.resetCodeExpiry > new Date()) {
-      return res.status(400).json(
-        {
-          message: "Reset code already sent",
-          data: null,
-          error: "Reset code already sent",
-        },
-      );
-    }
-
-    const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
-    user.resetCode = resetCode;
-    user.resetCodeExpiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-    await user.save();
-
-    // You can trigger email sending here using a mailer service
-
-    return res.status(200).json(
-      { message: "Reset code sent", data: { resetCode }, error: null },
-    );
-  } catch (err) {
-    console.error("[FORGET PASSWORD ERROR]", err);
-    return res.status(500).json(
-      { message: "Server error", data: null, error: err.message },
-    );
-  }
-}
-
-const logout = async (req, res) => {
-  try {
-    res.clearCookie('auth_token', {
-      domain: process.env.NEXT_PUBLIC_ENVIROMENT?.includes("prod") ? "proxymarket.io" : undefined,
-      path: '/',
-      httpOnly: true,
-      secure: process.env.NEXT_PUBLIC_ENVIROMENT?.includes("prod"),
-      sameSite: 'lax',
-    });
-
-    return res.status(200).json(
-      {
-        data: true,
-        message: "Logged out successfully",
-        error: false,
-      },
-    );
-  } catch (error) {
-    console.error("Logout error:", error);
-    return res.status(500).json(
-      {
-        data: false,
-        message: "Failed to logout",
-        error: true,
-      },
-    );
-  }
-}
 
 const register = async (req, res) => {
   try {
@@ -208,6 +132,45 @@ const register = async (req, res) => {
         message: null,
         error: "Internal Server Error",
       },
+    );
+  }
+}
+
+const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(404).json(
+        { message: "User not found", data: null, error: "User not found" },
+      );
+    }
+
+    if (user.resetCodeExpiry && user.resetCodeExpiry > new Date()) {
+      return res.status(400).json(
+        {
+          message: "Reset code already sent",
+          data: null,
+          error: "Reset code already sent",
+        },
+      );
+    }
+
+    const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
+    user.resetCode = resetCode;
+    user.resetCodeExpiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    await user.save();
+
+    // You can trigger email sending here using a mailer service
+
+    return res.status(200).json(
+      { message: "Reset code sent", data: { resetCode }, error: null },
+    );
+  } catch (err) {
+    console.error("[FORGET PASSWORD ERROR]", err);
+    return res.status(500).json(
+      { message: "Server error", data: null, error: err.message },
     );
   }
 }
@@ -542,7 +505,6 @@ const verifyToken = async (req, res) => {
 module.exports = {
   login,
   forgotPassword,
-  logout,
   register,
   resetPassword,
   updatePassword,
