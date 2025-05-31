@@ -11,687 +11,6 @@ const settingModel = require("../models/setting.model");
 const ProxySDK = require("../proxy-sdk");
 const SALT_ROUNDS = 10;
 
-// CRUD handler functions for digital products
-const handleGetDigitalProducts = async (req, res) => {
-  const { id: productId } = req.query;
-
-  // If ID is provided, get a single product
-  if (productId) {
-    if (!mongoose.Types.ObjectId.isValid(productId)) {
-      return res.status(400).json(
-        { message: "Invalid product ID format", data: null, error: true }
-      );
-    }
-
-    const product = await digitalProductModel.findById(productId);
-    if (!product) {
-      return res.status(404).json(
-        { message: "Digital product not found", data: null, error: true }
-      );
-    }
-
-    return res.status(200).json({
-      message: "Digital product fetched successfully",
-      data: product,
-      error: false,
-    });
-  }
-
-  // Get all products without filters
-  const products = await digitalProductModel
-    .find({ archived: false })
-    .sort({ createdAt: -1 })
-    .populate("userId", "fullName email");
-
-  return res.status(200).json({
-    message: "Digital products fetched successfully",
-    data: products,
-    error: false,
-  });
-}
-
-const handleCreateDigitalProduct = async (req, res) => {
-  const body = req.body;
-
-  // Basic validation
-  const requiredFields = [
-    "country",
-    "carrier",
-    "region",
-    "ipAddress",
-    "portHttp",
-    "portSocks5",
-    "username",
-    "password",
-    "proxyType",
-    "price",
-    "expirationDate",
-    "portUID"
-  ];
-
-  const missingFields = requiredFields.filter(
-    (field) => !body.hasOwnProperty(field)
-  );
-
-  if (missingFields.length > 0) {
-    return res.status(400).json(
-      {
-        message: `Missing required fields: ${missingFields.join(", ")}`,
-        data: null,
-        error: true,
-      },
-      { status: 400 }
-    );
-  }
-
-  // Validate proxyType enum
-  if (!["mobile", "residential", "datacenter"].includes(body.proxyType)) {
-    return res.status(400).json(
-      {
-        message:
-          "Invalid proxyType. Must be one of: mobile, residential, datacenter",
-        data: null,
-        error: true,
-      },
-    );
-  }
-
-  // Set default values for fields that weren't provided
-  const newProductData = {
-    ...body,
-    archived: false, // Always create non-archived
-    status: body.status || "active", // Default to active
-    createdAt: new Date(),
-  };
-
-  // Create the new product
-  const newProduct = new digitalProductModel(newProductData);
-  await newProduct.save();
-
-  return res.status(201).json(
-    {
-      message: "Digital product created successfully",
-      data: newProduct,
-      error: false,
-    },
-  );
-}
-
-const handleUpdateDigitalProduct = async (req, res) => {
-  const { id, ...updates } = req.body;
-
-  if (!id) {
-    return res.status(400).json(
-      { message: "Product ID is required for update", data: null, error: true }
-    );
-  }
-
-  // Don't allow updating archived status here (use dedicated endpoint)
-  delete updates.archived;
-
-  // Validate proxyType if it's being updated
-  if (
-    updates.proxyType &&
-    !["mobile", "residential", "datacenter"].includes(updates.proxyType)
-  ) {
-    return res.status(400).json(
-      {
-        message:
-          "Invalid proxyType. Must be one of: mobile, residential, datacenter",
-        data: null,
-        error: true,
-      },
-    );
-  }
-
-  // Validate status if it's being updated
-  if (
-    updates.status &&
-    !["active", "expired", "suspended"].includes(updates.status)
-  ) {
-    return res.status(400).json(
-      {
-        message: "Invalid status. Must be one of: active, expired, suspended",
-        data: null,
-        error: true,
-      },
-    );
-  }
-
-  const updatedProduct = await digitalProductModel.findByIdAndUpdate(
-    id,
-    { $set: updates },
-    { new: true, runValidators: true }
-  );
-
-  if (!updatedProduct) {
-    return res.status(404).json(
-      { message: "Digital product not found", data: null, error: true }
-    );
-  }
-
-  return res.status(200).json({
-    message: "Digital product updated successfully",
-    data: updatedProduct,
-    error: false,
-  });
-}
-
-const handleArchiveDigitalProduct = async (req, res) => {
-  const { id } = req.body;
-
-  if (!id) {
-    return res.status(400).json(
-      {
-        message: "Product ID is required for archiving",
-        data: null,
-        error: true,
-      }
-    );
-  }
-
-  // Dedicated endpoint to set archived to true
-  const archivedProduct = await digitalProductModel.findByIdAndUpdate(
-    id,
-    { $set: { archived: true } },
-    { new: true }
-  );
-
-  if (!archivedProduct) {
-    return res.status(404).json(
-      { message: "Digital product not found", data: null, error: true }
-    );
-  }
-
-  return res.status(200).json({
-    message: "Digital product archived successfully",
-    data: { id: id, archived: true },
-    error: false,
-  });
-}
-
-// CRUD handler functions for servers
-const handleGetServer = async (req, res) => {
-  const { id } = req.body;
-  const searchQuery = req.body.query;
-  try {
-    // If ID is provided, get a single server
-    if (id) {
-      if (!mongoose.Types.ObjectId.isValid(id)) {
-        return res.status(400).json(
-          { message: "Invalid server ID format", data: null, error: true }
-        );
-      }
-
-      const server = await serverModel
-        .findById(id)
-        .populate("modems")
-        .populate("digitalProducts");
-      if (!server) {
-        return res.status(404).json(
-          { message: "Server not found", data: null, error: true }
-        );
-      }
-
-      // Enrich server with counts
-      const enrichedServer = {
-        ...server.toObject(),
-        modemCount: server.modems ? server.modems.length : 0,
-        digitalProductCount: server.digitalProducts
-          ? server.digitalProducts.length
-          : 0,
-      };
-
-      return res.status(200).json({
-        message: "Server fetched successfully",
-        data: enrichedServer,
-        error: false,
-      });
-    }
-
-    // Build query for searching
-    let query = {};
-    if (searchQuery) {
-      query = {
-        $or: [
-          { name: { $regex: searchQuery, $options: "i" } },
-          { url: { $regex: searchQuery, $options: "i" } },
-          { username: { $regex: searchQuery, $options: "i" } },
-        ],
-      };
-    }
-
-    // Get servers with optional search filter
-    const servers = await serverModel
-      .find(query)
-      .sort({ createdAt: -1 })
-      .populate("modems")
-      .populate("digitalProducts");
-
-    // Prepare summary
-    let totalServers = servers.length;
-    let totalModems = 0;
-    let totalDigitalProducts = 0;
-
-    const enrichedServers = servers.map((server) => {
-      const modemCount = server.modems ? server.modems.length : 0;
-      const digitalProductCount = server.digitalProducts
-        ? server.digitalProducts.length
-        : 0;
-      totalModems += modemCount;
-      totalDigitalProducts += digitalProductCount;
-      return {
-        ...server.toObject(),
-        modemCount,
-        digitalProductCount,
-      };
-    });
-
-    const summary = {
-      totalServers,
-      totalModems,
-      totalDigitalProducts,
-    };
-
-    const syncAll = await settingModel.findOne({ syncAll: true });
-
-    return res.status(200).json({
-      message: "Servers fetched successfully",
-      data: enrichedServers,
-      summary,
-      syncAll: syncAll?.syncAll || false,
-      error: false,
-    });
-  } catch (error) {
-    console.error("Error fetching servers:", error);
-    return res.status(401).json(
-      { message: "Unauthorized", data: null, error: true }
-    );
-  }
-}
-
-const handleCreateServer = async (req, res) => {
-  const body = req.body;
-  try {
-    // Basic validation
-    const requiredFields = ["name", "url", "username", "password"];
-
-    const missingFields = requiredFields.filter(
-      (field) => !body.hasOwnProperty(field)
-    );
-
-    if (missingFields.length > 0) {
-      return res.status(400).json(
-        {
-          message: `Missing required fields: ${missingFields.join(", ")}`,
-          data: null,
-          error: true,
-        }
-      );
-    }
-
-    // Check if the server URL is live/working before saving
-    // try {
-    //   const controller = new AbortController();
-    //   const timeout = setTimeout(() => controller.abort(), 5000);
-    //   const basicAuth =
-    //     "Basic " +
-    //     Buffer.from(`${body.username}:${body.password}`).toString("base64");
-    //   const res = await fetch(body.url, {
-    //     method: "GET",
-    //     signal: controller.signal,
-    //     headers: {
-    //       Authorization: basicAuth,
-    //     },
-    //   });
-
-    //   clearTimeout(timeout);
-    //   if (!res.ok) {
-    //     return NextResponse.json(
-    //       {
-    //         message: `Server URL is not reachable (status: ${res.status})`,
-    //         data: null,
-    //         error: true,
-    //       },
-    //       { status: 400 }
-    //     );
-    //   }
-    // } catch (err) {
-    //   console.error("Fetch error:", err);
-    //   return NextResponse.json(
-    //     {
-    //       message: `Server URL is not reachable or timed out: ${err.message}`,
-    //       data: null,
-    //       error: true,
-    //     },
-    //     { status: 400 }
-    //   );
-    // }
-
-    // Create the new server
-    const newServer = new serverModel({
-      ...body,
-      lastPing: new Date(),
-    });
-
-    await newServer.save();
-    console.log(newServer);
-
-    syncServerAll(newServer);
-
-    return res.status(201).json(
-      {
-        message: "Server created successfully",
-        data: newServer,
-        error: false,
-      }
-    );
-  } catch (error) {
-    console.error("Error creating server:", error);
-    return res.status(401).json(
-      { message: "Unauthorized", data: null, error: true }
-    );
-  }
-}
-
-const handleUpdateServer = async (req, res) => {
-  const { id, ...updates } = req.body;
-  // Only allow name, username, and password to be updated
-  const allowedFields = ["name", "url", "username", "password"];
-  const filteredUpdates = {};
-  for (const key of allowedFields) {
-    if (updates[key] !== undefined) filteredUpdates[key] = updates[key];
-  }
-  try {
-    if (!id) {
-      return res.status(400).json(
-        {
-          message: "Server ID is required for update",
-          data: null,
-          error: true,
-        }
-      );
-    }
-
-    const updatedServer = await serverModel.findByIdAndUpdate(
-      id,
-      { $set: filteredUpdates },
-      { new: true, runValidators: true }
-    );
-
-    if (!updatedServer) {
-      return res.status(404).json(
-        { message: "Server not found", data: null, error: true }
-      );
-    }
-
-    return res.status(200).json({
-      message: "Server updated successfully",
-      data: updatedServer,
-      error: false,
-    });
-  } catch (error) {
-    console.error("Error updating server:", error);
-    return res.status(401).json(
-      { message: "Unauthorized", data: null, error: true }
-    );
-  }
-}
-
-const handleDeleteServer = async (req, res) => {
-  const { id } = req.body;
-  try {
-    if (!id) {
-      return res.status(400).json(
-        {
-          message: "Server ID is required for deletion",
-          data: null,
-          error: true,
-        }
-      );
-    }
-
-    // Find the server and its associated modems/products
-    const server = await serverModel.findById(id);
-    if (!server) {
-      return res.status(404).json(
-        { message: "Server not found", data: null, error: true }
-      );
-    }
-
-    // Delete all modems linked to this server
-    if (Array.isArray(server.modems) && server.modems.length > 0) {
-      await modemModel.deleteMany({ _id: { $in: server.modems } });
-    }
-    // Delete all digital products linked to this server
-    if (
-      Array.isArray(server.digitalProducts) &&
-      server.digitalProducts.length > 0
-    ) {
-      await digitalProductModel.deleteMany({
-        _id: { $in: server.digitalProducts },
-      });
-    }
-
-    // Finally, delete the server itself
-    await serverModel.findByIdAndDelete(id);
-
-    return res.status(200).json({
-      message:
-        "Server and all associated modems and ports deleted successfully",
-      data: { id: id },
-      error: false,
-    });
-  } catch (error) {
-    console.error("Error in server handler:", error);
-    return res.status(401).json(
-      { message: "Unauthorized", data: null, error: true }
-    );
-  }
-}
-
-const handleGet = async (req, res) => {
-  const { q } = req.query;
-
-  let users;
-  if (q) {
-    users = await userModel
-      .find({
-        $or: [
-          { fullName: { $regex: q, $options: "i" } },
-          { email: { $regex: q, $options: "i" } },
-        ],
-      })
-      .select("-password");
-  } else {
-    users = await userModel.find({}).select("-password");
-  }
-  if (!users) {
-    return res.status(404).json({ message: "No users found" });
-  }
-
-  return res.status(200).json({
-    message: "Users fetched successfully",
-    data: users,
-    error: false,
-  });
-}
-
-const handlePost = async (req, res) => {
-  const body = req.body;
-  if (!body.email || !body.name) {
-    return res.status(400).json(
-      { message: "Missing required fields (email, name)" }
-    );
-  }
-  const existingUser = await userModel.findOne({ email: body.email });
-  if (existingUser) {
-    return res.status(409).json(
-      { message: "User with this email already exists" }
-    );
-  }
-
-  // Hash password if provided
-  let hashedPassword;
-  if (body.password) {
-    hashedPassword = await bcrypt.hash(body.password, SALT_ROUNDS);
-  } else {
-    // Generate a default password if none provided
-    const defaultPassword = "REDACTED";
-    hashedPassword = await bcrypt.hash(defaultPassword, SALT_ROUNDS);
-  }
-
-  // Create user with provided data
-  const userData = {
-    fullName: body.name,
-    email: body.email,
-    password: hashedPassword,
-    role: body.role || "user",
-    status: body.status || "active",
-    isAdmin: body.role === "admin", // Set isAdmin flag based on role
-  };
-
-  const newUser = new userModel(userData);
-  await newUser.save();
-  const userResponse = newUser.toObject();
-  delete userResponse.password;
-
-  return res.status(201).json(
-    { message: "User created successfully", data: userResponse, error: false }
-  );
-}
-
-const handlePut = async (req, res) => {
-  const { userId } = req.query;
-  if (!userId) {
-    return res.status(400).json(
-      { message: "User ID is required for update" }
-    );
-  }
-
-  const updateBody = req.body;
-  const updateData = {};
-
-  // Map name to fullName if provided
-  if (updateBody.name) {
-    updateData.fullName = updateBody.name;
-  }
-
-  console.log(updateBody);
-
-  // Copy other fields
-  if (updateBody.email) updateData.email = updateBody.email;
-  if (updateBody.role) {
-    updateData.role = updateBody.role;
-    updateData.isAdmin = updateBody.role === "admin"; // Update isAdmin flag based on role
-  }
-  if (updateBody.status) updateData.status = updateBody.status;
-  if (updateBody.balance >= 0) updateData.balance = updateBody.balance;
-
-  const updatedUser = await userModel.findByIdAndUpdate(
-    userId,
-    { $set: updateData },
-    { new: true, runValidators: true }
-  );
-
-  if (updateBody.balanceAdjustment) {
-    const transaction = await transactionModel.create({
-      userId: userId,
-      amount: updateBody.balanceAdjustment,
-      type: `Credit ${updateBody.adjustmentType === "add" ? "Added" : "Removed"
-        }`,
-      notes: updateBody.creditNotes,
-      currency: "USD",
-    });
-    await transaction.save();
-  }
-
-  if (!updatedUser) {
-    return res.status(404).json({ message: "User not found" });
-  }
-
-  return res.status(200).json({
-    message: "User updated successfully",
-    data: updatedUser,
-    error: false,
-  });
-}
-
-const handleDelete = async (req, res) => {
-  const { userId } = req.query;
-  if (!userId) {
-    return res.status(400).json(
-      { message: "User ID is required for deletion" }
-    );
-  }
-
-  const authResult = await authenticateAdmin(req);
-  if (!authResult.isValid) {
-    return authResult;
-  }
-
-  let password = null;
-  try {
-    const body = req.body;
-    password = body.password;
-  } catch (e) {
-    return res.status(400).json(
-      { data: null, error: true, message: "Password required." }
-    );
-  }
-  if (!password) {
-    return res.status(400).json(
-      { data: null, error: true, message: "Password required." },
-    );
-  }
-
-  if (!authResult.userId) {
-    return res.status(400).json(
-      { data: null, error: true, message: "Admin email required." }
-    );
-  }
-  const admin = await userModel.findOne({
-    _id: authResult.userId,
-    isAdmin: true,
-  });
-  if (!admin) {
-    return res.status(403).json(
-      {
-        data: null,
-        error: true,
-        message: "Admin not found or not authorized.",
-      }
-    );
-  }
-  const isMatch = await bcrypt.compare(password, admin.password);
-  if (!isMatch) {
-    return res.status(401).json(
-      { data: null, error: true, message: "Incorrect password." }
-    );
-  }
-
-  const deletedUser = await userModel.findByIdAndDelete(userId);
-  if (!deletedUser) {
-    return res.status(404).json(
-      { data: null, error: true, message: "User not found" }
-    );
-  }
-  // Delete all related ports
-  const ports = await digitalProductModel.find({ userId: userId });
-  for (const port of ports) {
-    await digitalProductModel.findByIdAndUpdate(port._id, {
-      $set: {
-        userId: null,
-      },
-    });
-  }
-  return res.status(200).json({
-    message: "User deleted successfully",
-    data: { id: userId },
-    error: false,
-  });
-}
-
 const getAnalytics = async (req, res) => {
   try {
     const totalUsers = await userModel.countDocuments();
@@ -759,13 +78,41 @@ const getAnalytics = async (req, res) => {
 
 const getDigitalProducts = async (req, res) => {
   try {
-    const authResult = await authenticateAdmin(req);
+    const { id: productId } = req.query;
 
-    if (!authResult.isValid) {
-      return authResult; // Return the error response
+    // If ID is provided, get a single product
+    if (productId) {
+      if (!mongoose.Types.ObjectId.isValid(productId)) {
+        return res.status(400).json(
+          { message: "Invalid product ID format", data: null, error: true }
+        );
+      }
+
+      const product = await digitalProductModel.findById(productId);
+      if (!product) {
+        return res.status(404).json(
+          { message: "Digital product not found", data: null, error: true }
+        );
+      }
+
+      return res.status(200).json({
+        message: "Digital product fetched successfully",
+        data: product,
+        error: false,
+      });
     }
 
-    return await handleGetDigitalProducts(req, res);
+    // Get all products without filters
+    const products = await digitalProductModel
+      .find({ archived: false })
+      .sort({ createdAt: -1 })
+      .populate("userId", "fullName email");
+
+    return res.status(200).json({
+      message: "Digital products fetched successfully",
+      data: products,
+      error: false,
+    });
   } catch (error) {
     console.error("Error in digital product handler:", error);
     return res.status(500).json(
@@ -780,12 +127,70 @@ const getDigitalProducts = async (req, res) => {
 
 const createDigitalProducts = async (req, res) => {
   try {
-    const authResult = await authenticateAdmin(req);
-    if (!authResult.isValid) {
-      return authResult; // Return the error response
+    const body = req.body;
+
+    // Basic validation
+    const requiredFields = [
+      "country",
+      "carrier",
+      "region",
+      "ipAddress",
+      "portHttp",
+      "portSocks5",
+      "username",
+      "password",
+      "proxyType",
+      "price",
+      "expirationDate",
+      "portUID"
+    ];
+
+    const missingFields = requiredFields.filter(
+      (field) => !body.hasOwnProperty(field)
+    );
+
+    if (missingFields.length > 0) {
+      return res.status(400).json(
+        {
+          message: `Missing required fields: ${missingFields.join(", ")}`,
+          data: null,
+          error: true,
+        },
+        { status: 400 }
+      );
     }
 
-    return await handleCreateDigitalProduct(req, res);
+    // Validate proxyType enum
+    if (!["mobile", "residential", "datacenter"].includes(body.proxyType)) {
+      return res.status(400).json(
+        {
+          message:
+            "Invalid proxyType. Must be one of: mobile, residential, datacenter",
+          data: null,
+          error: true,
+        },
+      );
+    }
+
+    // Set default values for fields that weren't provided
+    const newProductData = {
+      ...body,
+      archived: false, // Always create non-archived
+      status: body.status || "active", // Default to active
+      createdAt: new Date(),
+    };
+
+    // Create the new product
+    const newProduct = new digitalProductModel(newProductData);
+    await newProduct.save();
+
+    return res.status(201).json(
+      {
+        message: "Digital product created successfully",
+        data: newProduct,
+        error: false,
+      },
+    );
   } catch (error) {
     console.error("Error in digital product handler:", error);
 
@@ -802,12 +207,63 @@ const createDigitalProducts = async (req, res) => {
 
 const updateDigitalProducts = async (req, res) => {
   try {
-    const authResult = await authenticateAdmin(req);
-    if (!authResult.isValid) {
-      return authResult; // Return the error response
+    const { id, ...updates } = req.body;
+
+    if (!id) {
+      return res.status(400).json(
+        { message: "Product ID is required for update", data: null, error: true }
+      );
     }
 
-    return await handleUpdateDigitalProduct(req, res);
+    // Don't allow updating archived status here (use dedicated endpoint)
+    delete updates.archived;
+
+    // Validate proxyType if it's being updated
+    if (
+      updates.proxyType &&
+      !["mobile", "residential", "datacenter"].includes(updates.proxyType)
+    ) {
+      return res.status(400).json(
+        {
+          message:
+            "Invalid proxyType. Must be one of: mobile, residential, datacenter",
+          data: null,
+          error: true,
+        },
+      );
+    }
+
+    // Validate status if it's being updated
+    if (
+      updates.status &&
+      !["active", "expired", "suspended"].includes(updates.status)
+    ) {
+      return res.status(400).json(
+        {
+          message: "Invalid status. Must be one of: active, expired, suspended",
+          data: null,
+          error: true,
+        },
+      );
+    }
+
+    const updatedProduct = await digitalProductModel.findByIdAndUpdate(
+      id,
+      { $set: updates },
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedProduct) {
+      return res.status(404).json(
+        { message: "Digital product not found", data: null, error: true }
+      );
+    }
+
+    return res.status(200).json({
+      message: "Digital product updated successfully",
+      data: updatedProduct,
+      error: false,
+    });
   } catch (error) {
     console.error("Error in digital product handler:", error);
 
@@ -824,12 +280,36 @@ const updateDigitalProducts = async (req, res) => {
 
 const archiveDigitalProducts = async (req, res) => {
   try {
-    const authResult = await authenticateAdmin(req);
-    if (!authResult.isValid) {
-      return authResult; // Return the error response
+    const { id } = req.body;
+
+    if (!id) {
+      return res.status(400).json(
+        {
+          message: "Product ID is required for archiving",
+          data: null,
+          error: true,
+        }
+      );
     }
 
-    return await handleArchiveDigitalProduct(req, res);
+    // Dedicated endpoint to set archived to true
+    const archivedProduct = await digitalProductModel.findByIdAndUpdate(
+      id,
+      { $set: { archived: true } },
+      { new: true }
+    );
+
+    if (!archivedProduct) {
+      return res.status(404).json(
+        { message: "Digital product not found", data: null, error: true }
+      );
+    }
+
+    return res.status(200).json({
+      message: "Digital product archived successfully",
+      data: { id: id, archived: true },
+      error: false,
+    });
   } catch (error) {
     console.error("Error in digital product handler:", error);
 
@@ -1093,12 +573,6 @@ const updateUserBalance = async (req, res) => {
 // Handle GET request to retrieve modems
 const getModem = async (req, res) => {
   try {
-    const authResult = await authenticateAdmin(req);
-
-    if (!authResult.isValid) {
-      return authResult; // Return the error response
-    }
-
     // Parse query parameters
     const { serverId, search } = req.query;
 
@@ -1154,11 +628,6 @@ const getModem = async (req, res) => {
 // Handle DELETE request to delete a modem and its associated ports
 const deleteModem = async (req, res) => {
   try {
-    const authResult = await authenticateAdmin(req);
-
-    if (!authResult.isValid) {
-      return authResult; // Return the error response
-    }
 
     // Get modem ID from URL
     const { modemId } = req.query;
@@ -1289,12 +758,6 @@ const resetByUsb = async (req, res) => {
 
 const rebootModem = async (req, res) => {
   try {
-    const authResult = await authenticateAdmin(req);
-
-    if (!authResult.isValid) {
-      return authResult; // Return the error response
-    }
-
     const { imei } = req.body;
 
     // If modemId is provided but not imei, fetch the modem to get the imei
@@ -1364,14 +827,6 @@ const rebootModem = async (req, res) => {
 }
 
 const archieveModem = async (req, res) => {
-  const { isValid, userId } = await authenticateAdmin(req);
-
-  if (!isValid) {
-    return res.status(401).json(
-      { message: "Unauthorized", data: null, error: true }
-    );
-  }
-
   try {
     const { modemID, archieved } = req.body;
 
@@ -1407,12 +862,6 @@ const archieveModem = async (req, res) => {
 
 const applySettings = async (req, res) => {
   try {
-    const authResult = await authenticateAdmin(req);
-
-    if (!authResult.isValid) {
-      return authResult; // Return the error response
-    }
-
     const { imei } = req.body;
 
     // If modemId is provided but not imei, fetch the modem to get the imei
@@ -1589,12 +1038,6 @@ const getPayment = async (req, res) => {
 // GET port information and stats
 const getPortInfo = async (req, res) => {
   try {
-    const authResult = await authenticateAdmin(req);
-
-    if (!authResult.isValid) {
-      return authResult; // Return the error response
-    }
-
     const { portID, serverId, modemId, userId, startDate, endDate, searchQuery } = req.query;
 
     // If a specific port is requested
@@ -1796,12 +1239,6 @@ const getPortInfo = async (req, res) => {
 
 const createPort = async (req, res) => {
   try {
-    const authResult = await authenticateAdmin(req);
-
-    if (!authResult.isValid) {
-      return authResult; // Return the error response
-    }
-
     let {
       portID,
       IMEI,
@@ -2111,12 +1548,6 @@ const createPort = async (req, res) => {
 // DELETE - Remove port from modem (purge port)
 const deletePort = async (req, res) => {
   try {
-    const authResult = await authenticateAdmin(req);
-
-    if (!authResult.isValid) {
-      return authResult; // Return the error response
-    }
-
     const { portID } = req.query;
 
     if (!portID) {
@@ -2185,13 +1616,6 @@ const deletePort = async (req, res) => {
 
 const resetIP = async (req, res) => {
   try {
-    // Check authentication
-    const authResult = await authenticateAdmin(req);
-
-    if (!authResult.isValid) {
-      return authResult; // Return the error response
-    }
-
     // Parse request body
     const imei = req.body.imei;
 
@@ -2244,12 +1668,6 @@ const resetIP = async (req, res) => {
 
 const assignPorts = async (req, res) => {
   try {
-    const authResult = await authenticateAdmin(req);
-
-    if (!authResult.isValid) {
-      return authResult; // Return the error response
-    }
-
     const { portID, userId, assign = true, duration } = req.body;
 
     if (!portID) {
@@ -2410,12 +1828,6 @@ const assignPorts = async (req, res) => {
 // GET endpoint to retrieve assignment status and available ports/users
 const getAssignPorts = async (req, res) => {
   try {
-    const authResult = await authenticateAdmin(req);
-
-    if (!authResult.isValid) {
-      return authResult; // Return the error response
-    }
-
     const { portId, userId } = req.query;
 
     // If portId is provided, get assignment status for that port
@@ -2511,14 +1923,6 @@ const getAssignPorts = async (req, res) => {
 }
 
 const archievePort = async (req, res) => {
-  const { isValid } = await authenticateAdmin(req);
-
-  if (!isValid) {
-    return res.status(401).json(
-      { message: "Unauthorized", data: null, error: true },
-    );
-  }
-
   try {
     const body = req.body;
     const { portID, archieved } = body;
@@ -2770,84 +2174,285 @@ const deleteProduct = async (request, res) => {
 }
 
 const getServers = async (req, res) => {
+  const { id } = req.query;
   try {
-    await authenticateAdmin(req);
+    // If ID is provided, get a single server
+    if (id) {
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(400).json(
+          { message: "Invalid server ID format", data: null, error: true }
+        );
+      }
 
-    return await handleGetServer(req, res);
+      const server = await serverModel
+        .findById(id)
+        .populate("modems")
+        .populate("digitalProducts");
+      if (!server) {
+        return res.status(404).json(
+          { message: "Server not found", data: null, error: true }
+        );
+      }
+
+      // Enrich server with counts
+      const enrichedServer = {
+        ...server.toObject(),
+        modemCount: server.modems ? server.modems.length : 0,
+        digitalProductCount: server.digitalProducts
+          ? server.digitalProducts.length
+          : 0,
+      };
+
+      return res.status(200).json({
+        message: "Server fetched successfully",
+        data: enrichedServer,
+        error: false,
+      });
+    }
+
+    // Build query for searching
+    let query = {};
+    if (searchQuery) {
+      query = {
+        $or: [
+          { name: { $regex: searchQuery, $options: "i" } },
+          { url: { $regex: searchQuery, $options: "i" } },
+          { username: { $regex: searchQuery, $options: "i" } },
+        ],
+      };
+    }
+
+    // Get servers with optional search filter
+    const servers = await serverModel
+      .find(query)
+      .sort({ createdAt: -1 })
+      .populate("modems")
+      .populate("digitalProducts");
+
+    // Prepare summary
+    let totalServers = servers.length;
+    let totalModems = 0;
+    let totalDigitalProducts = 0;
+
+    const enrichedServers = servers.map((server) => {
+      const modemCount = server.modems ? server.modems.length : 0;
+      const digitalProductCount = server.digitalProducts
+        ? server.digitalProducts.length
+        : 0;
+      totalModems += modemCount;
+      totalDigitalProducts += digitalProductCount;
+      return {
+        ...server.toObject(),
+        modemCount,
+        digitalProductCount,
+      };
+    });
+
+    const summary = {
+      totalServers,
+      totalModems,
+      totalDigitalProducts,
+    };
+
+    const syncAll = await settingModel.findOne({ syncAll: true });
+
+    return res.status(200).json({
+      message: "Servers fetched successfully",
+      data: enrichedServers,
+      summary,
+      syncAll: syncAll?.syncAll || false,
+      error: false,
+    });
   } catch (error) {
-    console.error("Error in server handler:", error);
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      },
+    console.error("Error fetching servers:", error);
+    return res.status(401).json(
+      { message: "Unauthorized", data: null, error: true }
     );
   }
 }
 
 const createServer = async (req, res) => {
+  const body = req.body;
   try {
-    await authenticateAdmin(req);
+    // Basic validation
+    const requiredFields = ["name", "url", "username", "password"];
 
-    return await handleCreateServer(req, res);
-  } catch (error) {
-    console.error("Error in server handler:", error);
-    return res.status(500).json(
+    const missingFields = requiredFields.filter(
+      (field) => !body.hasOwnProperty(field)
+    );
+
+    if (missingFields.length > 0) {
+      return res.status(400).json(
+        {
+          message: `Missing required fields: ${missingFields.join(", ")}`,
+          data: null,
+          error: true,
+        }
+      );
+    }
+
+    // Check if the server URL is live/working before saving
+    // try {
+    //   const controller = new AbortController();
+    //   const timeout = setTimeout(() => controller.abort(), 5000);
+    //   const basicAuth =
+    //     "Basic " +
+    //     Buffer.from(`${body.username}:${body.password}`).toString("base64");
+    //   const res = await fetch(body.url, {
+    //     method: "GET",
+    //     signal: controller.signal,
+    //     headers: {
+    //       Authorization: basicAuth,
+    //     },
+    //   });
+
+    //   clearTimeout(timeout);
+    //   if (!res.ok) {
+    //     return NextResponse.json(
+    //       {
+    //         message: `Server URL is not reachable (status: ${res.status})`,
+    //         data: null,
+    //         error: true,
+    //       },
+    //       { status: 400 }
+    //     );
+    //   }
+    // } catch (err) {
+    //   console.error("Fetch error:", err);
+    //   return NextResponse.json(
+    //     {
+    //       message: `Server URL is not reachable or timed out: ${err.message}`,
+    //       data: null,
+    //       error: true,
+    //     },
+    //     { status: 400 }
+    //   );
+    // }
+
+    // Create the new server
+    const newServer = new serverModel({
+      ...body,
+      lastPing: new Date(),
+    });
+
+    await newServer.save();
+    console.log(newServer);
+
+    syncServerAll(newServer);
+
+    return res.status(201).json(
       {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      },
+        message: "Server created successfully",
+        data: newServer,
+        error: false,
+      }
+    );
+  } catch (error) {
+    console.error("Error creating server:", error);
+    return res.status(401).json(
+      { message: "Unauthorized", data: null, error: true }
     );
   }
 }
 
 const updateServer = async (req, res) => {
+  const { id, ...updates } = req.body;
+  // Only allow name, username, and password to be updated
+  const allowedFields = ["name", "url", "username", "password"];
+  const filteredUpdates = {};
+  for (const key of allowedFields) {
+    if (updates[key] !== undefined) filteredUpdates[key] = updates[key];
+  }
   try {
-    await authenticateAdmin(req);
+    if (!id) {
+      return res.status(400).json(
+        {
+          message: "Server ID is required for update",
+          data: null,
+          error: true,
+        }
+      );
+    }
 
-    return await handleUpdateServer(req, res);
+    const updatedServer = await serverModel.findByIdAndUpdate(
+      id,
+      { $set: filteredUpdates },
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedServer) {
+      return res.status(404).json(
+        { message: "Server not found", data: null, error: true }
+      );
+    }
+
+    return res.status(200).json({
+      message: "Server updated successfully",
+      data: updatedServer,
+      error: false,
+    });
   } catch (error) {
-    console.error("Error in server handler:", error);
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      },
+    console.error("Error updating server:", error);
+    return res.status(401).json(
+      { message: "Unauthorized", data: null, error: true }
     );
   }
 }
 
 const deleteServer = async (req, res) => {
+  const { id } = req.body;
   try {
-    await authenticateAdmin(req);
+    if (!id) {
+      return res.status(400).json(
+        {
+          message: "Server ID is required for deletion",
+          data: null,
+          error: true,
+        }
+      );
+    }
 
-    return await handleDeleteServer(req, res);
+    // Find the server and its associated modems/products
+    const server = await serverModel.findById(id);
+    if (!server) {
+      return res.status(404).json(
+        { message: "Server not found", data: null, error: true }
+      );
+    }
+
+    // Delete all modems linked to this server
+    if (Array.isArray(server.modems) && server.modems.length > 0) {
+      await modemModel.deleteMany({ _id: { $in: server.modems } });
+    }
+    // Delete all digital products linked to this server
+    if (
+      Array.isArray(server.digitalProducts) &&
+      server.digitalProducts.length > 0
+    ) {
+      await digitalProductModel.deleteMany({
+        _id: { $in: server.digitalProducts },
+      });
+    }
+
+    // Finally, delete the server itself
+    await serverModel.findByIdAndDelete(id);
+
+    return res.status(200).json({
+      message:
+        "Server and all associated modems and ports deleted successfully",
+      data: { id: id },
+      error: false,
+    });
   } catch (error) {
     console.error("Error in server handler:", error);
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      },
+    return res.status(401).json(
+      { message: "Unauthorized", data: null, error: true }
     );
   }
 }
 
 const getUnassignedServers = async (req, res) => {
-  const { message, data, error } = await authenticateAdmin(req);
-
-  if (error) {
-    return res.status(401).json({ message, data, error });
-  }
-
-  const { searchQuery } = req.query;
-
   try {
-
     const servers = await serverModel.find({
       productId: null,
     });
@@ -2904,12 +2509,6 @@ const syncAllServers = async (req, res) => {
 
 const createServerPort = async (req, res) => {
   try {
-    const authResult = await authenticateAdmin(req);
-
-    if (!authResult.isValid) {
-      return authResult; // Return the error response
-    }
-
     let { bandlimin, bandlimout, bw_quota, QUOTA_TYPE, assignedServers } = req.body;
 
     const server = await serverModel.findById(assignedServers);
@@ -3074,12 +2673,6 @@ const updateSetting = async (req, res) => {
 
 const getTransactions = async (req, res) => {
   try {
-    // Verify admin authentication
-    const session = await authenticateAdmin(req);
-    if (!session?.isValid) {
-      return session;
-    }
-
     // Get query parameters
     const { page, limit, status, type, userId } = req.query;
 
@@ -3216,11 +2809,30 @@ const getTransfer = async (req, res) => {
 
 const getUsers = async (req, res) => {
   try {
-    const authResult = await authenticateAdmin(req);
-    if (!authResult.isValid) {
-      return authResult;
+    const { q } = req.query;
+
+    let users;
+    if (q) {
+      users = await userModel
+        .find({
+          $or: [
+            { fullName: { $regex: q, $options: "i" } },
+            { email: { $regex: q, $options: "i" } },
+          ],
+        })
+        .select("-password");
+    } else {
+      users = await userModel.find({}).select("-password");
     }
-    return await handleGet(req);
+    if (!users) {
+      return res.status(404).json({ message: "No users found" });
+    }
+
+    return res.status(200).json({
+      message: "Users fetched successfully",
+      data: users,
+      error: false,
+    });
   } catch (error) {
     return res.status(500).json(
       { message: "Internal Server Error", error: error.message || error },
@@ -3230,11 +2842,47 @@ const getUsers = async (req, res) => {
 
 const createUser = async (req, res) => {
   try {
-    const authResult = await authenticateAdmin(req);
-    if (!authResult.isValid) {
-      return authResult;
+    const body = req.body;
+    if (!body.email || !body.name) {
+      return res.status(400).json(
+        { message: "Missing required fields (email, name)" }
+      );
     }
-    return await handlePost(req);
+    const existingUser = await userModel.findOne({ email: body.email });
+    if (existingUser) {
+      return res.status(409).json(
+        { message: "User with this email already exists" }
+      );
+    }
+
+    // Hash password if provided
+    let hashedPassword;
+    if (body.password) {
+      hashedPassword = await bcrypt.hash(body.password, SALT_ROUNDS);
+    } else {
+      // Generate a default password if none provided
+      const defaultPassword = "REDACTED";
+      hashedPassword = await bcrypt.hash(defaultPassword, SALT_ROUNDS);
+    }
+
+    // Create user with provided data
+    const userData = {
+      fullName: body.name,
+      email: body.email,
+      password: hashedPassword,
+      role: body.role || "user",
+      status: body.status || "active",
+      isAdmin: body.role === "admin", // Set isAdmin flag based on role
+    };
+
+    const newUser = new userModel(userData);
+    await newUser.save();
+    const userResponse = newUser.toObject();
+    delete userResponse.password;
+
+    return res.status(201).json(
+      { message: "User created successfully", data: userResponse, error: false }
+    );
   } catch (error) {
     return res.status(500).json(
       { message: "Internal Server Error", error: error.message || error },
@@ -3244,11 +2892,59 @@ const createUser = async (req, res) => {
 
 const updateUser = async (req, res) => {
   try {
-    const authResult = await authenticateAdmin(req);
-    if (!authResult.isValid) {
-      return authResult;
+    const { userId } = req.query;
+    if (!userId) {
+      return res.status(400).json(
+        { message: "User ID is required for update" }
+      );
     }
-    return await handlePut(req);
+
+    const updateBody = req.body;
+    const updateData = {};
+
+    // Map name to fullName if provided
+    if (updateBody.name) {
+      updateData.fullName = updateBody.name;
+    }
+
+    console.log(updateBody);
+
+    // Copy other fields
+    if (updateBody.email) updateData.email = updateBody.email;
+    if (updateBody.role) {
+      updateData.role = updateBody.role;
+      updateData.isAdmin = updateBody.role === "admin"; // Update isAdmin flag based on role
+    }
+    if (updateBody.status) updateData.status = updateBody.status;
+    if (updateBody.balance >= 0) updateData.balance = updateBody.balance;
+
+    const updatedUser = await userModel.findByIdAndUpdate(
+      userId,
+      { $set: updateData },
+      { new: true, runValidators: true }
+    );
+
+    if (updateBody.balanceAdjustment) {
+      const transaction = await transactionModel.create({
+        userId: userId,
+        amount: updateBody.balanceAdjustment,
+        type: `Credit ${updateBody.adjustmentType === "add" ? "Added" : "Removed"
+          }`,
+        notes: updateBody.creditNotes,
+        currency: "USD",
+      });
+      await transaction.save();
+    }
+
+    if (!updatedUser) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    return res.status(200).json({
+      message: "User updated successfully",
+      data: updatedUser,
+      error: false,
+    });
   } catch (error) {
     return res.status(500).json(
       { message: "Internal Server Error", error: error.message || error },
@@ -3258,7 +2954,73 @@ const updateUser = async (req, res) => {
 
 const deleteUser = async (req, res) => {
   try {
-    return await handleDelete(req);
+    const { userId } = req.query;
+    if (!userId) {
+      return res.status(400).json(
+        { message: "User ID is required for deletion" }
+      );
+    }
+
+    let password = null;
+    try {
+      const body = req.body;
+      password = body.password;
+    } catch (e) {
+      return res.status(400).json(
+        { data: null, error: true, message: "Password required." }
+      );
+    }
+    if (!password) {
+      return res.status(400).json(
+        { data: null, error: true, message: "Password required." },
+      );
+    }
+
+    if (!authResult.userId) {
+      return res.status(400).json(
+        { data: null, error: true, message: "Admin email required." }
+      );
+    }
+    const admin = await userModel.findOne({
+      _id: authResult.userId,
+      isAdmin: true,
+    });
+    if (!admin) {
+      return res.status(403).json(
+        {
+          data: null,
+          error: true,
+          message: "Admin not found or not authorized.",
+        }
+      );
+    }
+    const isMatch = await bcrypt.compare(password, admin.password);
+    if (!isMatch) {
+      return res.status(401).json(
+        { data: null, error: true, message: "Incorrect password." }
+      );
+    }
+
+    const deletedUser = await userModel.findByIdAndDelete(userId);
+    if (!deletedUser) {
+      return res.status(404).json(
+        { data: null, error: true, message: "User not found" }
+      );
+    }
+    // Delete all related ports
+    const ports = await digitalProductModel.find({ userId: userId });
+    for (const port of ports) {
+      await digitalProductModel.findByIdAndUpdate(port._id, {
+        $set: {
+          userId: null,
+        },
+      });
+    }
+    return res.status(200).json({
+      message: "User deleted successfully",
+      data: { id: userId },
+      error: false,
+    });
   } catch (error) {
     return res.status(500).json(
       { message: "Internal Server Error", error: error.message || error },
