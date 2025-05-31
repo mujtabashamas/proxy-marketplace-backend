@@ -7,6 +7,7 @@ const paymentSchema = new mongoose.Schema({
     type: String,
     default: "waiting",
   },
+  paymentId: { type: String },
   currency: { type: String, required: true },
   result: { type: Object },
   transferDone: { type: Boolean, default: false },

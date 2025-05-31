@@ -4,13 +4,56 @@ const Transaction = require('../models/transaction.model');
 
 const {
   getNowPaymentsToken,
-  createSubPartnerAccount,
-  getUserBalance,
-  createPayment, getPaymentStatus,
+  getPaymentStatus,
   createDirectPayment
 } = require("../service/nowpayment.service");
 const packages = require("../constants/packages.json");
 
+const getUserBalance = async (req, res) => {
+  try {
+    const user = req.user;
+    if (!user) {
+      return res.status(404).json(
+        { message: "User not found", data: null, error: "USER_NOT_FOUND" },
+      );
+    }
+
+    // --- 6. Return Response ---
+    return res.status(200).json({
+      message: "User balance fetched successfully",
+      data: {
+        balance: user.balance, // Return the updated (or current) numeric balance for the target currency
+        // balances: nowPaymentsBalances, // Return the full balances object from NowPayments
+      },
+      error: false,
+    });
+  } catch (error) {
+    console.error(
+      `Error fetching balance for user ID ${user._id || "(unknown)"}:`,
+      error
+    );
+
+    // Generic internal error
+    return res.status(500).json(
+      {
+        message: "Internal Server Error",
+        data: null,
+        error: error.message || "An unknown error occurred",
+      },
+    );
+  }
+}
+
+/**
+ * Creates a payment for a user
+ * 
+ * @param {Object} req - Express request object
+ * @param {Object} res - Express response object
+ * 
+ * @returns {Promise<Object>} - Response data
+ * 
+ * @throws {Error} - If user is not found or payment creation fails
+ */
 const createUserPayment = async (req, res) => {
   try {
     const user = req.user
@@ -23,6 +66,14 @@ const createUserPayment = async (req, res) => {
     }
 
     const { price } = req.body;
+
+    if (user.paymentId) {
+      return res.status(400).json({
+        message: "User already has a payment in progress",
+        data: null,
+        error: true,
+      });
+    }
 
     let result = null;
     let token = await getNowPaymentsToken();
@@ -50,13 +101,14 @@ const createUserPayment = async (req, res) => {
         });
       }
 
-      console.log(paymentResult);
+      // console.log(paymentResult);
       const paymentResp = paymentResult.data;
       // Payment logic
       const payment = await Payment.create({
         userId: user._id,
         amount: price,
         status: paymentResp.status,
+        paymentId: paymentResp.payment_id,
         result: paymentResp,
         currency: paymentResp.pay_currency,
       });
@@ -93,115 +145,6 @@ const createUserPayment = async (req, res) => {
   }
 }
 
-const createSubscription = async (req, res) => {
-  try {
-    const user = req.user;
-    if (!user) {
-      return res.status(404).json(
-        { message: "User not found", data: null, error: true },
-        { status: 404 }
-      );
-    }
-
-    const { packageId } = req.body;
-    const selectedPackage = packages.find((pkg) => pkg.uniqueId === packageId);
-    if (!selectedPackage) {
-      return res.status(404).json(
-        { message: "Package not found", data: null, error: true }
-      );
-    }
-
-    let result = null;
-    let token = await getNowPaymentsToken();
-    if (token.error) {
-      return res.status(500).json(
-        { message: token.message, data: null, error: true }
-      );
-    }
-    token = token.data;
-
-    // Create sub-partner account if not exists
-    if (!user.nowPaymentAccountId) {
-      try {
-        result = await createSubPartnerAccount(user, token);
-        if (result.error) {
-          return res.status(500).json(
-            { message: result.message, data: null, error: true }
-          );
-        }
-        const accountId = result.data;
-        user.nowPaymentAccountId = accountId;
-        await user.save();
-      } catch (error) {
-        console.error("NOWPayments account creation error:", error);
-        return res.status(500).json(
-          {
-            message: "Failed to create payment account",
-            data: null,
-            error: true,
-          }
-        );
-      }
-    }
-
-    // Check balance
-    try {
-      result = await getUserBalance(user.nowPaymentAccountId);
-      console.log("result", result);
-      if (result.error) {
-        return res.status(500).json(
-          { message: result.message, data: null, error: true }
-        );
-      }
-      // Always create a payment (remove transfer logic)
-      result = await createPayment(user, token, selectedPackage.price);
-      if (result.error) {
-        return res.status(500).json(
-          { message: result.message, data: null, error: true }
-        );
-      }
-      const paymentResp = result.data;
-      // Payment logic
-      const payment = await Payment.create({
-        userId: user._id,
-        amount: selectedPackage.price,
-        status: paymentResp.status,
-        result: paymentResp,
-        currency: selectedPackage.currency,
-      });
-
-      payment.orderId = paymentResp.payment_id;
-      await payment.save();
-
-      user.paymentId = payment._id;
-      user.package = selectedPackage;
-      await user.save();
-
-      return res.status(200).json({
-        message: "Payment created",
-        data: {
-          type: "payment",
-          result: paymentResp,
-        },
-        error: false,
-      });
-    } catch (error) {
-      console.error(
-        "NOWPayments payment error:",
-        error?.response?.data || error.message
-      );
-      return res.status(500).json(
-        { message: "Payment processing failed", data: null, error: true }
-      );
-    }
-  } catch (error) {
-    console.error("Subscription creation error:", error);
-    return res.status(500).json(
-      { message: "Internal server error", data: null, error: true }
-    );
-  }
-}
-
 const deposits = async (req, res) => {
   let userId; // For logging in catch block
 
@@ -232,7 +175,7 @@ const deposits = async (req, res) => {
       .populate("productId");
     // .select("-result -userId -amount -currency"); // Select fields to return, exclude sensitive/internal ones
 
-    console.log(transactions);
+    // console.log(transactions);
 
     // --- 4. Return Response ---
     return res.json({
@@ -310,7 +253,7 @@ const getStatus = async (req, res) => {
       }
 
       const paymentStatus = await getPaymentStatus(payment.result.payment_id);
-      console.log(paymentStatus.data);
+      // console.log(paymentStatus.data);
       if (paymentStatus?.data) {
         if (paymentStatus?.data?.payment_status === "finished") {
           // user.isSubscribed = true;
@@ -403,8 +346,33 @@ const getStatus = async (req, res) => {
 
 const nowPaymentWebhook = async (req, res) => {
   try {
+    const paymentData = req.body;
+    console.log("paymentData");
+    console.log(paymentData);
 
-    console.log(req.body);
+    if (paymentData?.payment_id) {
+      const payment = await Payment.findOne({ paymentId: paymentData?.payment_id });
+      if (!payment) {
+        return res.status(404).json({
+          message: "Payment not found",
+          data: null,
+          error: true,
+        });
+      }
+
+      payment.status = paymentData?.payment_status;
+      payment.result = paymentData;
+      await payment.save();
+
+      let user = await User.findById(payment.userId);
+      if (user) {
+        if (paymentData.payment_status === "finished") {
+          user.balance += parseFloat(paymentData.outcome_amount);
+        }
+        user.paymentId = null;
+        await user.save();
+      }
+    }
 
     return res.status(200).json({
       message: "Payment status updated successfully",
@@ -421,9 +389,9 @@ const nowPaymentWebhook = async (req, res) => {
 
 module.exports = {
   createUserPayment,
-  createSubscription,
   deposits,
   newPayment,
   getStatus,
+  getUserBalance,
   nowPaymentWebhook
 }

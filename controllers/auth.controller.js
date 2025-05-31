@@ -43,13 +43,8 @@ const login = async (req, res) => {
         avatarUrl: user.avatarUrl,
         resetCode: user.resetCode,
         resetCodeExpiry: user.resetCodeExpiry,
-        nowPaymentAccountId: user.nowPaymentAccountId,
-        isSubscribed: user.isSubscribed,
-        subscriptionExpiryDate: user.subscriptionExpiryDate,
         balance: user.balance,
-        package: user.package,
         paymentId: user.paymentId,
-        transferId: user.transferId,
         isAdmin: user.isAdmin,
         digitalProducts: user.digitalProducts,
         token,
@@ -98,13 +93,8 @@ const register = async (req, res) => {
       avatarUrl: newUser.avatarUrl,
       resetCode: newUser.resetCode,
       resetCodeExpiry: newUser.resetCodeExpiry,
-      nowPaymentAccountId: newUser.nowPaymentAccountId,
-      isSubscribed: newUser.isSubscribed,
-      subscriptionExpiryDate: newUser.subscriptionExpiryDate,
       balance: newUser.balance,
-      package: newUser.package,
       paymentId: newUser.paymentId,
-      transferId: newUser.transferId,
       isAdmin: newUser.isAdmin,
       digitalProducts: newUser.digitalProducts,
       token,
@@ -370,7 +360,7 @@ const updateProfile = async (req, res) => {
 
     const updatedUser = await User
       .findByIdAndUpdate(
-        userId,
+        currentUser._id,
         { $set: updateData },
         { new: true, runValidators: true }
       )
@@ -384,7 +374,7 @@ const updateProfile = async (req, res) => {
       error: false,
     });
   } catch (error) {
-    console.error(`Error updating profile for user ID ${userId || "(unknown)"}:`, error);
+    console.error(`Error updating profile for user ID:`, error);
     return res.status(500).json({
       message: "Internal Server Error",
       data: null,
