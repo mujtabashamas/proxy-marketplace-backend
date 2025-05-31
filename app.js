@@ -24,6 +24,17 @@ app.use(cors({
 app.use(express.json());
 app.use(cookieParser());
 
+app.get("/", (req, res) => {
+  res.send("Hello World!");
+});
+
+app.get("/api", (req, res) => {
+  res.json({
+    status: "success",
+    message: "Server is running",
+  });
+});
+
 mongoConnect()
   .then(() => {
     console.log("✅ MongoDB Connected");
