@@ -28,7 +28,7 @@ const login = async (req, res) => {
     });
 
     res.cookie('auth_token', token, {
-      domain: process.env.NEXT_PUBLIC_ENVIROMENT?.includes("prod") ? "proxymarket.io" : "localhost",
+      domain: process.env.NEXT_PUBLIC_ENVIROMENT?.includes("prod") ? "example.com" : "localhost",
       httpOnly: true,
       path: '/',
       secure: process.env.NEXT_PUBLIC_ENVIROMENT?.includes("prod"),
@@ -101,7 +101,7 @@ const register = async (req, res) => {
     }; // token returned in response
 
     res.cookie('auth_token', token, {
-      domain: process.env.NEXT_PUBLIC_ENVIROMENT?.includes("prod") ? "proxymarket.io" : "localhost",
+      domain: process.env.NEXT_PUBLIC_ENVIROMENT?.includes("prod") ? "example.com" : "localhost",
       httpOnly: true,
       path: '/',
       secure: process.env.NEXT_PUBLIC_ENVIROMENT?.includes("prod"),
