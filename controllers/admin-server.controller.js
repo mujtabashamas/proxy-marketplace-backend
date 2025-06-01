@@ -12,6 +12,8 @@ const settingModel = require("../models/setting.model");
 const ProxySDK = require("../proxy-sdk");
 const SALT_ROUNDS = 10;
 
+const { syncServerAll } = require("../service/server.service")
+
 const getServers = async (req, res) => {
   const { id, searchQuery } = req.query;
   try {
@@ -175,7 +177,6 @@ const createServer = async (req, res) => {
     });
 
     await newServer.save();
-    console.log(newServer);
 
     syncServerAll(newServer);
 
@@ -369,6 +370,13 @@ const createServerPort = async (req, res) => {
       serverId: server._id,
     });
 
+    if (updatePorts.length === 0) {
+      return res.status(404).json(
+        { message: "No ports found for this server", data: null, error: true },
+        { status: 404 }
+      );
+    }
+
     for (const port of updatePorts) {
       port.bandwidthlimin = bandlimin;
       port.bandwidthlimout = bandlimout;
@@ -410,6 +418,8 @@ const createServerPort = async (req, res) => {
         auth,
         portData.portID
       );
+
+      console.log(applyResult);
 
       if (applyResult.error) {
         return res.status(500).json({

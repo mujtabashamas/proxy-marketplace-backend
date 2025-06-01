@@ -274,7 +274,7 @@ const getUsers = async (req, res) => {
       users = await userModel.find({}).select("-password");
     }
     if (!users) {
-      return res.status(404).json({ message: "No users found" });
+      return res.status(404).json({ message: "No users found", data: null, error: true });
     }
 
     return res.status(200).json({
@@ -284,7 +284,7 @@ const getUsers = async (req, res) => {
     });
   } catch (error) {
     return res.status(500).json(
-      { message: "Internal Server Error", error: error.message || error },
+      { message: "Internal Server Error", data: null, error: error.message || error },
     );
   }
 }
@@ -294,13 +294,13 @@ const createUser = async (req, res) => {
     const body = req.body;
     if (!body.email || !body.name) {
       return res.status(400).json(
-        { message: "Missing required fields (email, name)" }
+        { message: "Missing required fields (email, name)", data: null, error: true }
       );
     }
     const existingUser = await userModel.findOne({ email: body.email });
     if (existingUser) {
       return res.status(409).json(
-        { message: "User with this email already exists" }
+        { message: "User with this email already exists", data: null, error: true }
       );
     }
 
@@ -334,7 +334,7 @@ const createUser = async (req, res) => {
     );
   } catch (error) {
     return res.status(500).json(
-      { message: "Internal Server Error", error: error.message || error },
+      { message: "Internal Server Error", data: null, error: error.message || error },
     );
   }
 }
@@ -344,7 +344,7 @@ const updateUser = async (req, res) => {
     const { userId } = req.query;
     if (!userId) {
       return res.status(400).json(
-        { message: "User ID is required for update" }
+        { message: "User ID is required for update", data: null, error: true }
       );
     }
 
@@ -386,7 +386,7 @@ const updateUser = async (req, res) => {
     }
 
     if (!updatedUser) {
-      return res.status(404).json({ message: "User not found" });
+      return res.status(404).json({ message: "User not found", data: null, error: true });
     }
 
     return res.status(200).json({
@@ -396,7 +396,7 @@ const updateUser = async (req, res) => {
     });
   } catch (error) {
     return res.status(500).json(
-      { message: "Internal Server Error", error: error.message || error },
+      { message: "Internal Server Error", data: null, error: error.message || error },
     );
   }
 }
@@ -406,7 +406,7 @@ const deleteUser = async (req, res) => {
     const { userId } = req.query;
     if (!userId) {
       return res.status(400).json(
-        { message: "User ID is required for deletion" }
+        { message: "User ID is required for deletion", data: null, error: true }
       );
     }
 
@@ -472,7 +472,7 @@ const deleteUser = async (req, res) => {
     });
   } catch (error) {
     return res.status(500).json(
-      { message: "Internal Server Error", error: error.message || error },
+      { message: "Internal Server Error", data: null, error: error.message || error },
     );
   }
 }

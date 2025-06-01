@@ -344,6 +344,7 @@ const createProduct = async (req, res) => {
 
     return res.status(201).json(
       {
+        message: "Product created successfully",
         data: product,
         error: false,
       }
@@ -368,6 +369,7 @@ const getSingleProduct = async (req, res) => {
     }
 
     return res.json({
+      message: "Product fetched successfully",
       data: product,
       error: false,
     });

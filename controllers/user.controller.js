@@ -300,14 +300,14 @@ const resetIP = (req, res) => {
     console.log(result);
 
     return res.status(200).json({
-      success: true,
       message: result.message,
       data: result.data,
+      error: false,
     });
   } catch (error) {
     console.error("Error in reset IP route:", error);
     return res.status(500).json(
-      { error: "Failed to reset IP", details: error.message },
+      { message: "Failed to reset IP", data: null, error: error.message },
     );
   }
 }

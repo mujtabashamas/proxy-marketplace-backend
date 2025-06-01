@@ -602,7 +602,7 @@ const resetIP = async (req, res) => {
     const modem = await modemModel.findOne({ imei: imei });
 
     if (!modem) {
-      return res.status(404).json({ error: "Modem not found" });
+      return res.status(404).json({ error: "Modem not found", data: null, error: true });
     }
 
     const server = await serverModel.findOne({ _id: modem.sourceServer });
@@ -622,21 +622,21 @@ const resetIP = async (req, res) => {
     // Handle the response
     if (result.error) {
       return res.status(500).json(
-        { error: result.message, details: result.error },
+        { message: result.message, data: null, error: result.error },
       );
     }
 
     console.log(result);
 
     return res.json({
-      success: true,
       message: result.message,
       data: result.data,
+      error: false,
     });
   } catch (error) {
     console.error("Error in reset IP route:", error);
     return res.status(500).json(
-      { error: "Failed to reset IP", details: error.message },
+      { message: "Failed to reset IP", data: null, error: error.message },
     );
   }
 }

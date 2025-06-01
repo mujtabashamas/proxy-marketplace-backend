@@ -12,6 +12,8 @@ const billingRoute = require("./routes/billing.js");
 const userRoute = require("./routes/user.js");
 const cronRoute = require("./routes/cron.js");
 
+const settings = require("./models/setting.model");
+
 dotenv.config();
 
 const app = express();
@@ -36,8 +38,17 @@ app.get("/api", (req, res) => {
 });
 
 mongoConnect()
-  .then(() => {
+  .then(async () => {
     console.log("✅ MongoDB Connected");
+
+    await settings.updateOne({
+      $set: {
+        syncAll: false,
+      },
+    });
+
+    require("./service/cron.service");
+
     app.use("/api/auth", authRoute);
     app.use('/api/proxies', proxiesRoute);
     app.use("/api/products", productsRoute);

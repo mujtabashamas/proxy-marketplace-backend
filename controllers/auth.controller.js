@@ -10,6 +10,7 @@ const login = async (req, res) => {
     if (!email || !password) {
       return res.status(400).json({
         data: null,
+        message: "Email and password are required",
         error: "Email and password are required",
       });
     }
@@ -19,6 +20,7 @@ const login = async (req, res) => {
     if (!user || !(await bcrypt.compare(password, user.password))) {
       return res.status(401).json({
         data: null,
+        message: "Invalid credentials",
         error: "Invalid credentials",
       });
     }
@@ -56,6 +58,7 @@ const login = async (req, res) => {
     console.error("[LOGIN ERROR]", err);
     return res.status(500).json({
       data: null,
+      message: "An error occurred during login",
       error: "An error occurred during login",
     });
   }

@@ -71,6 +71,7 @@ const getAnalytics = async (req, res) => {
     console.error("Error fetching admin analytics:", error);
     return res.status(500).json({
       message: "Internal Server Error",
+      data: null,
       error: error.message || error,
     });
   }
@@ -94,7 +95,7 @@ const getPayment = async (req, res) => {
     if (userId) {
       if (!mongoose.Types.ObjectId.isValid(userId)) {
         return res.status(400).json(
-          { message: "Invalid User ID format" }
+          { message: "Invalid User ID format", data: null, error: true }
         );
       }
       baseFilter.userId = userId;
@@ -151,11 +152,11 @@ const getPayment = async (req, res) => {
     if (error.kind === "ObjectId") {
       // Catch invalid ObjectId from populate or filter
       return res.status(400).json(
-        { message: "Invalid ID format provided" }
+        { message: "Invalid ID format provided", data: null, error: true }
       );
     }
     return res.status(500).json(
-      { message: "Internal Server Error", error: error.message || error }
+      { message: "Internal Server Error", data: null, error: error.message || error }
     );
   }
 }
@@ -197,29 +198,9 @@ const updateSetting = async (req, res) => {
     setting.defaultSettings.downloadLimit = downloadLimit;
   if (quota !== undefined) setting.defaultSettings.quota = quota;
   if (quotaType !== undefined) setting.defaultSettings.quotaType = quotaType;
-  setting.syncAll = false;
+  // setting.syncAll = false;
   await setting.save();
 
-  // Find all servers
-  const servers = await serverModel.find();
-
-  // Process each server one by one
-  for (const server of servers) {
-    try {
-      // Use the syncServerAll function to process each server
-      // This will handle updating server status internally
-      await syncServerAll(server);
-    } catch (error) {
-      console.error(`Error processing server ${server.name}:`, error);
-      // Update server status to failed if there's an error
-      await serverModel.findByIdAndUpdate(server._id, {
-        $set: {
-          status: "Failed",
-          failedReason: error.message || "Unknown error",
-        },
-      });
-    }
-  }
   return res.json({
     error: false,
     data: {
@@ -261,7 +242,8 @@ const getTransactions = async (req, res) => {
     const totalPages = Math.ceil(total / limit);
 
     return res.json({
-      success: true,
+      message: "Transactions fetched successfully",
+      error: false,
       data: transactions,
       pagination: {
         total,
@@ -275,7 +257,7 @@ const getTransactions = async (req, res) => {
   } catch (error) {
     console.error("Error fetching transactions:", error);
     return res.status(500).json(
-      { error: "Failed to fetch transactions", details: error.message },
+      { message: "Failed to fetch transactions", data: null, error: true },
     );
   }
 }
@@ -303,7 +285,7 @@ const getTransfer = async (req, res) => {
     if (userId) {
       if (!mongoose.Types.ObjectId.isValid(userId)) {
         return res.status(400).json(
-          { message: "Invalid User ID format" }
+          { message: "Invalid User ID format", data: null, error: true }
         );
       }
       filter.userId = userId;
@@ -357,11 +339,11 @@ const getTransfer = async (req, res) => {
     if (error.kind === "ObjectId") {
       // Catch invalid ObjectId from populate or filter
       return res.status(400).json(
-        { message: "Invalid ID format provided" },
+        { message: "Invalid ID format provided", data: null, error: true },
       );
     }
     return res.status(500).json(
-      { message: "Internal Server Error", error: error.message || error },
+      { message: "Internal Server Error", data: null, error: error.message || error },
     );
   }
 }
