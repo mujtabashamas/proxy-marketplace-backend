@@ -12,7 +12,7 @@ const settingModel = require("../models/setting.model");
 const ProxySDK = require("../proxy-sdk");
 const SALT_ROUNDS = 10;
 
-const { syncServerAll } = require("../service/server.service")
+const { syncServerAll, testServerConnection } = require("../service/server.service")
 
 const getServers = async (req, res) => {
   const { id, searchQuery } = req.query;
@@ -113,10 +113,21 @@ const getServers = async (req, res) => {
 }
 
 const createServer = async (req, res) => {
-  const body = req.body;
+  let body = req.body;
   try {
     // Basic validation
     const requiredFields = ["name", "url", "username", "password"];
+
+    let live = await testServerConnection(body.username, body.password, body.url);
+    if (!live) {
+      return res.status(400).json(
+        {
+          message: "Server is not live or wrongs creds",
+          data: null,
+          error: true,
+        }
+      );
+    }
 
     const missingFields = requiredFields.filter(
       (field) => !body.hasOwnProperty(field)
@@ -132,43 +143,10 @@ const createServer = async (req, res) => {
       );
     }
 
-    // Check if the server URL is live/working before saving
-    // try {
-    //   const controller = new AbortController();
-    //   const timeout = setTimeout(() => controller.abort(), 5000);
-    //   const basicAuth =
-    //     "Basic " +
-    //     Buffer.from(`${body.username}:${body.password}`).toString("base64");
-    //   const res = await fetch(body.url, {
-    //     method: "GET",
-    //     signal: controller.signal,
-    //     headers: {
-    //       Authorization: basicAuth,
-    //     },
-    //   });
-
-    //   clearTimeout(timeout);
-    //   if (!res.ok) {
-    //     return NextResponse.json(
-    //       {
-    //         message: `Server URL is not reachable (status: ${res.status})`,
-    //         data: null,
-    //         error: true,
-    //       },
-    //       { status: 400 }
-    //     );
-    //   }
-    // } catch (err) {
-    //   console.error("Fetch error:", err);
-    //   return NextResponse.json(
-    //     {
-    //       message: `Server URL is not reachable or timed out: ${err.message}`,
-    //       data: null,
-    //       error: true,
-    //     },
-    //     { status: 400 }
-    //   );
-    // }
+    // if no http in url add
+    if (!body.url.startsWith("http://") && !body.url.startsWith("https://")) {
+      body.url = "http://" + body.url;
+    }
 
     // Create the new server
     const newServer = new serverModel({
@@ -214,6 +192,30 @@ const updateServer = async (req, res) => {
       );
     }
 
+    const server = await serverModel.findById(id);
+    if (!server) {
+      return res.status(404).json(
+        { message: "Server not found", data: null, error: true }
+      );
+    }
+
+    const auth = {
+      username: updates.username === "" ? server.username : updates.username,
+      password: updates.password === "" ? server.password : updates.password,
+      baseURL: updates.url === "" ? server.url : updates.url,
+    }
+
+    const live = await testServerConnection(auth.username, auth.password, auth.baseURL);
+    if (!live) {
+      return res.status(400).json(
+        {
+          message: "Server is not live or wrongs creds",
+          data: null,
+          error: true,
+        }
+      );
+    }
+
     const updatedServer = await serverModel.findByIdAndUpdate(
       id,
       { $set: filteredUpdates },
@@ -240,7 +242,7 @@ const updateServer = async (req, res) => {
 }
 
 const deleteServer = async (req, res) => {
-  const { id } = req.body;
+  const { id } = req.query;
   try {
     if (!id) {
       return res.status(400).json(

@@ -3,6 +3,12 @@ const qs = require("qs")
 
 // Helper function to normalize baseURL by removing trailing slashes
 function normalizeBaseUrl(url) {
+  // add http if not present
+  if (!url.startsWith("http://") && !url.startsWith("https://")) {
+    url = "http://" + url;
+  }
+
+
   return url ? url.replace(/\/+$/, "") : url;
 }
 
@@ -425,16 +431,18 @@ async function resetModemByUsb(auth, imei) {
   }
 }
 
-async function setRotationTime(auth, imei,name, rotationTime) {
+async function setRotationTime(auth, imei, name, rotationTime) {
   const baseURL = normalizeBaseUrl(auth.baseURL);
   try {
     const res = await axios.post(
       `${baseURL}/crud/store_modem`,
-      qs.stringify({ data: JSON.stringify({
-        IMEI: imei,
-        name: name,
-        AUTO_IP_ROTATION: rotationTime,
-      }) }),
+      qs.stringify({
+        data: JSON.stringify({
+          IMEI: imei,
+          name: name,
+          AUTO_IP_ROTATION: rotationTime,
+        })
+      }),
       {
         auth: {
           username: auth.username,
@@ -455,7 +463,7 @@ async function setRotationTime(auth, imei,name, rotationTime) {
     return {
       message: "Failed to set rotation time",
       data: null,
-      error:  error.message,
+      error: error.message,
     };
   }
 }
