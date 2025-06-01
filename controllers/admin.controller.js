@@ -93,11 +93,6 @@ const getPayment = async (req, res) => {
     }
 
     if (userId) {
-      if (!mongoose.Types.ObjectId.isValid(userId)) {
-        return res.status(400).json(
-          { message: "Invalid User ID format", data: null, error: true }
-        );
-      }
       baseFilter.userId = userId;
     }
 
@@ -283,11 +278,6 @@ const getTransfer = async (req, res) => {
       filter.status = status;
     }
     if (userId) {
-      if (!mongoose.Types.ObjectId.isValid(userId)) {
-        return res.status(400).json(
-          { message: "Invalid User ID format", data: null, error: true }
-        );
-      }
       filter.userId = userId;
     }
     // Example date range filtering (requires date parsing and validation)

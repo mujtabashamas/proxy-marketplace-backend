@@ -19,11 +19,6 @@ const getServers = async (req, res) => {
   try {
     // If ID is provided, get a single server
     if (id) {
-      if (!mongoose.Types.ObjectId.isValid(id)) {
-        return res.status(400).json(
-          { message: "Invalid server ID format", data: null, error: true }
-        );
-      }
 
       const server = await serverModel
         .findById(id)

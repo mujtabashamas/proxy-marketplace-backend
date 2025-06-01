@@ -12,6 +12,7 @@ const settingModel = require("../models/setting.model");
 const ProxySDK = require("../proxy-sdk");
 const SALT_ROUNDS = 10;
 const randomUUID = require("crypto-randomuuid");
+const mongoose = require("mongoose");
 
 const getPortInfo = async (req, res) => {
   try {
