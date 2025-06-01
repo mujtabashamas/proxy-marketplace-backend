@@ -12,7 +12,8 @@ const {
   storePort,
   getTopHosts,
   resetPortBandwidth,
-  setRotationTime
+  setRotationTime,
+  resetModemByUsb
 } = require("./modules/modem.js");
 
 const ProxySDK = {
@@ -29,7 +30,8 @@ const ProxySDK = {
   storePort,
   getTopHosts,
   resetPortBandwidth,
-  setRotationTime
+  setRotationTime,
+  resetModemByUsb
 };
 
 module.exports = ProxySDK;

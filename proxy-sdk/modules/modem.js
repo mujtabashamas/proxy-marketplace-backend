@@ -126,13 +126,14 @@ async function rebootModem(auth, imei) {
   }
 
   try {
-    const url = `${baseURL}/modem/reboot?imei=${encodeURIComponent(imei)}`;
-
+    const url = `${baseURL}/apix/reboot_modem_by_imei?IMEI=${encodeURIComponent(imei)}`;
+    // add timeout 160 1secs
     const res = await axios.get(url, {
       auth: {
         username: auth.username,
         password: auth.password,
       },
+      timeout: 160000,
     });
 
     return {

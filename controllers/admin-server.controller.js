@@ -12,7 +12,7 @@ const settingModel = require("../models/setting.model");
 const ProxySDK = require("../proxy-sdk");
 const SALT_ROUNDS = 10;
 
-const { syncServerAll, testServerConnection } = require("../service/server.service")
+const { syncServerAll, testServerConnection, syncServerCron } = require("../service/server.service")
 
 const getServers = async (req, res) => {
   const { id, searchQuery } = req.query;
@@ -302,7 +302,7 @@ const getUnassignedServers = async (req, res) => {
     console.log("This is servers", servers);
 
     return res.status(200).json(
-      { message, data: servers, error: false },
+      { message: "Servers fetched successfully", data: servers, error: false },
     );
   } catch (error) {
     return res.status(500).json(
@@ -329,7 +329,7 @@ const syncAllServers = async (req, res) => {
     }
 
     for (const server of servers) {
-      syncServerAll(server);
+      syncServerCron(server);
     }
 
     return res.status(200).json({

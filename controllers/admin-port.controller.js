@@ -11,17 +11,18 @@ const productModel = require("../models/product.model");
 const settingModel = require("../models/setting.model");
 const ProxySDK = require("../proxy-sdk");
 const SALT_ROUNDS = 10;
+const randomUUID = require("crypto-randomuuid");
 
 const getPortInfo = async (req, res) => {
   try {
-    const { portID, serverId, modemId, userId, startDate, endDate, searchQuery } = req.query;
+    const { portId, serverId, modemId, userId, startDate, endDate, searchQuery } = req.query;
 
     // If a specific port is requested
-    if (portID) {
+    if (portId) {
       // Get all port information
       const port = await digitalProductModel
         .findOne({
-          portID: portID,
+          portID: portId,
         })
         .populate("userId");
       const modem = await modemModel.findById(port.modemId);
@@ -35,16 +36,16 @@ const getPortInfo = async (req, res) => {
       console.log(ipRotationLog);
       let bandwidth;
       if (!startDate || !endDate) {
-        bandwidth = await ProxySDK.getPortBandwidth(auth, portID);
+        bandwidth = await ProxySDK.getPortBandwidth(auth, portId);
       } else {
         bandwidth = await ProxySDK.getPortBandwidth(
           auth,
-          portID,
+          portId,
           startDate,
           endDate
         );
       }
-      const topHosts = await ProxySDK.getTopHosts(auth, portID);
+      const topHosts = await ProxySDK.getTopHosts(auth, portId);
 
       if (!port) {
         return res.json(
@@ -327,29 +328,29 @@ const createPort = async (req, res) => {
       socks_port,
       proxy_login,
       proxy_password,
-      PROXY_VALID_BEFORE: body?.PROXY_VALID_BEFORE || null,
+      PROXY_VALID_BEFORE: req.body?.PROXY_VALID_BEFORE || null,
       bandlimin:
-        body?.bandlimin ||
+        req.body?.bandlimin ||
         existingProduct?.bandlimin ||
         setting.defaultSettings.downloadLimit ||
         0,
       bandlimout:
-        body?.bandlimout ||
+        req.body?.bandlimout ||
         existingProduct?.bandlimout ||
         setting.defaultSettings.uploadLimit ||
         0,
       QUOTA_TYPE:
-        body?.QUOTA_TYPE ||
+        req.body?.QUOTA_TYPE ||
         existingProduct?.QUOTA_TYPE ||
         setting.defaultSettings.quotaType ||
         "daily",
       bw_quota:
-        body?.bw_quota ||
+        req.body?.bw_quota ||
         existingProduct?.bw_quota ||
         setting.defaultSettings.quota ||
         0,
-      OS: body?.OS || existingProduct?.OS || "",
-      white_list: body?.white_list || [],
+      OS: req.body?.OS || existingProduct?.OS || "",
+      white_list: req.body?.white_list || [],
     };
 
     if (
@@ -439,9 +440,9 @@ const createPort = async (req, res) => {
         ipWhitelist: portData?.white_list || existingProduct?.ipWhitelist || [],
         OS: portData?.OS || existingProduct?.OS || "",
         isListed:
-          body?.isListed === "off"
+          req.body?.isListed === "off"
             ? false
-            : body?.isListed === "on"
+            : req.body?.isListed === "on"
               ? true
               : existingProduct?.isListed,
       };
@@ -453,7 +454,7 @@ const createPort = async (req, res) => {
         await digitalProductModel.findByIdAndUpdate(existingProduct._id, {
           $set: digitalProductData,
         });
-        if (body.isListed === "on") {
+        if (req.body.isListed === "on") {
           const product = await productModel.findById(
             existingProduct.productId
           );

@@ -141,9 +141,6 @@ const resetByUsb = async (req, res) => {
 
     // Get the IMEI from the request body
     const imei = req.body.imei;
-
-    console.log(imei);
-
     if (!imei) {
       return res.status(400).json(
         { message: "IMEI is required", data: null, error: true },
@@ -152,7 +149,6 @@ const resetByUsb = async (req, res) => {
     }
 
     const modem = await modemModel.findOne({ imei });
-
     if (!modem) {
       return res.status(404).json(
         { message: "Modem not found", data: null, error: true }
@@ -169,7 +165,7 @@ const resetByUsb = async (req, res) => {
       );
     }
     // Call the SDK function to reset the modem
-    const result = await resetModemByUsb(
+    const result = await ProxySDK.resetModemByUsb(
       {
         baseURL: serverConfig.url,
         username: serverConfig.username,
@@ -230,32 +226,32 @@ const rebootModem = async (req, res) => {
       }
 
       // Call the SDK function to reboot the modem
-      const rebootResult = await ProxySDK.rebootModem(auth, targetImei);
+      const rebootResult = ProxySDK.rebootModem(auth, targetImei);
 
       // Update the modem in the database with the last reboot time
-      if (!rebootResult.error) {
-        await modemModel.findOneAndUpdate(
-          { imei: targetImei },
-          {
-            $set: { lastReboot: new Date() },
-          }
-        );
-      }
+      // if (!rebootResult.error) {
+      //   await modemModel.findOneAndUpdate(
+      //     { imei: targetImei },
+      //     {
+      //       $set: { lastReboot: new Date() },
+      //     }
+      //   );
+      // }
 
-      // Return appropriate response based on the SDK result
-      if (rebootResult.error) {
-        return res.status(500).json(
-          {
-            message: rebootResult.message || "Failed to reboot modem",
-            data: null,
-            error: rebootResult.error,
-          }
-        );
-      }
+      // // Return appropriate response based on the SDK result
+      // if (rebootResult.error) {
+      //   return res.status(500).json(
+      //     {
+      //       message: rebootResult.message || "Failed to reboot modem",
+      //       data: null,
+      //       error: rebootResult.error,
+      //     }
+      //   );
+      // }
 
-      return res.status(200).json({
+      res.status(200).json({
         message: rebootResult.message || "Modem reboot triggered successfully",
-        data: null,
+        data: true,
         error: false,
       });
     }

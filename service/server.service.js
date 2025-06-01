@@ -207,6 +207,9 @@ async function syncServerAll(server) {
           await modemModel.findByIdAndUpdate(modemDoc._id, { $set: modemData });
         } else {
           modemDoc = await modemModel.create(modemData);
+        }
+
+        if (!server.modems.includes(modemDoc._id)) {
           await serverModel.findByIdAndUpdate(server._id, {
             $addToSet: { modems: modemDoc._id },
           });
@@ -278,6 +281,7 @@ async function syncServerAll(server) {
               //   console.error(`[syncServerAll] Error storing port for modem ${modem.imei}: `, storeResult);
               // }
 
+              let portProduct;
               if (existingProduct) {
                 await digitalProductModel.findByIdAndUpdate(existingProduct._id, {
                   $set: {
@@ -287,6 +291,7 @@ async function syncServerAll(server) {
                     lastUpdated: new Date(),
                   },
                 });
+                portProduct = existingProduct;
               } else {
                 const createdProduct = await digitalProductModel.create({
                   ...portDetails,
@@ -297,15 +302,20 @@ async function syncServerAll(server) {
                   serverId: server._id,
                   lastUpdated: new Date(),
                 });
-
-                await modemModel.findByIdAndUpdate(modemDoc._id, {
-                  $addToSet: { digitalProducts: createdProduct._id },
-                });
-
+                portProduct = createdProduct;
+              }
+              if (!server.digitalProducts.includes(portProduct._id)) {
                 await serverModel.findByIdAndUpdate(server._id, {
-                  $addToSet: { digitalProducts: createdProduct._id },
+                  $addToSet: { digitalProducts: portProduct._id },
                 });
               }
+
+              if (!modemDoc.digitalProducts.includes(portProduct._id)) {
+                await modemModel.findByIdAndUpdate(modemDoc._id, {
+                  $addToSet: { digitalProducts: portProduct._id },
+                });
+              }
+
             } catch (error) {
               // Ignore errors for ports
               console.error(`[syncServerAll] Error processing port for modem ${modem.imei}: `, error);
@@ -454,6 +464,9 @@ async function syncServerCron(server) {
           await modemModel.findByIdAndUpdate(modemDoc._id, { $set: modemData });
         } else {
           modemDoc = await modemModel.create(modemData);
+        }
+
+        if (!server.modems.includes(modemDoc._id)) {
           await serverModel.findByIdAndUpdate(server._id, {
             $addToSet: { modems: modemDoc._id },
           });
@@ -524,7 +537,7 @@ async function syncServerCron(server) {
               // if (storeResult.error) {
               //   console.error(`[syncServerAll] Error storing port for modem ${modem.imei}: `, storeResult);
               // }
-
+              let portProduct;
               if (existingProduct) {
                 await digitalProductModel.findByIdAndUpdate(existingProduct._id, {
                   $set: {
@@ -534,6 +547,7 @@ async function syncServerCron(server) {
                     lastUpdated: new Date(),
                   },
                 });
+                portProduct = existingProduct;
               } else {
                 const createdProduct = await digitalProductModel.create({
                   ...portDetails,
@@ -544,13 +558,18 @@ async function syncServerCron(server) {
                   serverId: server._id,
                   lastUpdated: new Date(),
                 });
+                portProduct = createdProduct;
+              }
 
+              if (!modemDoc.digitalProducts.includes(portProduct._id)) {
                 await modemModel.findByIdAndUpdate(modemDoc._id, {
-                  $addToSet: { digitalProducts: createdProduct._id },
+                  $addToSet: { digitalProducts: portProduct._id },
                 });
+              }
 
+              if (!server.digitalProducts.includes(portProduct._id)) {
                 await serverModel.findByIdAndUpdate(server._id, {
-                  $addToSet: { digitalProducts: createdProduct._id },
+                  $addToSet: { digitalProducts: portProduct._id },
                 });
               }
             } catch (error) {
