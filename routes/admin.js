@@ -3,24 +3,62 @@ const router = express.Router();
 const adminAuth = require('../middlewares/adminAuthorization.js');
 const {
     getAnalytics,
+    getPayment,
+    getSetting,
+    updateSetting,
+    getTransactions,
+    getTransfer
+} = require('../controllers/admin.controller.js');
+
+const {
+    getModem,
+    deleteModem,
+    resetByUsb,
+    rebootModem,
+    archieveModem,
+    applySettings,
+} = require('../controllers/admin-modem.controller.js');
+
+const {
+    createPort,
+    resetIP,
+    assignPorts,
+    getAssignPorts,
+    deletePort,
+    archievePort,
+    getPortInfo,
+} = require('../controllers/admin-port.controller.js');
+
+const {
     getDigitalProducts,
     createDigitalProducts,
     updateDigitalProducts,
     archiveDigitalProducts,
+    getProducts,
+    createProduct,
+    updateProduct,
+    deleteProduct,
+    getSingleProduct,
+} = require('../controllers/admin-product.controller.js');
+
+const {
+    getServers,
+    createServer,
+    updateServer,
+    deleteServer,
+    getUnassignedServers,
+    syncAllServers,
+    createServerPort,
+} = require('../controllers/admin-server.controller.js');
+
+const {
+    getUsers,
+    createUser,
+    updateUser,
+    deleteUser,
     getUsersBalance,
     updateUserBalance,
-    getModem, deleteModem, resetByUsb, rebootModem,
-    archieveModem, applySettings, getPayment,
-    getPortInfo, createPort, deletePort, resetIP,
-    assignPorts, getAssignPorts, archievePort,
-    getProducts, createProduct,
-    getSingleProduct, updateProduct, deleteProduct,
-    getServers, createServer, updateServer, deleteServer,
-    getUnassignedServers, syncAllServers, createServerPort,
-    getSetting, updateSetting,
-    getTransactions, getTransfer,
-    getUsers, updateUser, createUser, deleteUser
-} = require('../controllers/admin.controller.js');
+} = require('../controllers/admin-user.controller.js');
 
 router.get('/analytics', adminAuth, getAnalytics);
 

@@ -1,0 +1,481 @@
+
+const userModel = require("../models/user.model");
+const transferModel = require("../models/transfer.model");
+const paymentModel = require("../models/payment.model");
+const transactionModel = require("../models/transaction.model");
+const { getNowPaymentsToken, getUserBalance } = require("../service/nowpayment.service");
+const digitalProductModel = require("../models/digital.product.model");
+const modemModel = require("../models/modem.model");
+const serverModel = require("../models/server.model");
+const productModel = require("../models/product.model");
+const settingModel = require("../models/setting.model");
+const ProxySDK = require("../proxy-sdk");
+const SALT_ROUNDS = 10;
+
+const getDigitalProducts = async (req, res) => {
+  try {
+    const { id: productId } = req.query;
+
+    // If ID is provided, get a single product
+    if (productId) {
+      if (!mongoose.Types.ObjectId.isValid(productId)) {
+        return res.status(400).json(
+          { message: "Invalid product ID format", data: null, error: true }
+        );
+      }
+
+      const product = await digitalProductModel.findById(productId);
+      if (!product) {
+        return res.status(404).json(
+          { message: "Digital product not found", data: null, error: true }
+        );
+      }
+
+      return res.status(200).json({
+        message: "Digital product fetched successfully",
+        data: product,
+        error: false,
+      });
+    }
+
+    // Get all products without filters
+    const products = await digitalProductModel
+      .find({ archived: false })
+      .sort({ createdAt: -1 })
+      .populate("userId", "fullName email");
+
+    return res.status(200).json({
+      message: "Digital products fetched successfully",
+      data: products,
+      error: false,
+    });
+  } catch (error) {
+    console.error("Error in digital product handler:", error);
+    return res.status(500).json(
+      {
+        message: "Internal Server Error",
+        data: null,
+        error: error.message || "Unknown error occurred",
+      },
+    );
+  }
+}
+
+const createDigitalProducts = async (req, res) => {
+  try {
+    const body = req.body;
+
+    // Basic validation
+    const requiredFields = [
+      "country",
+      "carrier",
+      "region",
+      "ipAddress",
+      "portHttp",
+      "portSocks5",
+      "username",
+      "password",
+      "proxyType",
+      "price",
+      "expirationDate",
+      "portUID"
+    ];
+
+    const missingFields = requiredFields.filter(
+      (field) => !body.hasOwnProperty(field)
+    );
+
+    if (missingFields.length > 0) {
+      return res.status(400).json(
+        {
+          message: `Missing required fields: ${missingFields.join(", ")}`,
+          data: null,
+          error: true,
+        },
+        { status: 400 }
+      );
+    }
+
+    // Validate proxyType enum
+    if (!["mobile", "residential", "datacenter"].includes(body.proxyType)) {
+      return res.status(400).json(
+        {
+          message:
+            "Invalid proxyType. Must be one of: mobile, residential, datacenter",
+          data: null,
+          error: true,
+        },
+      );
+    }
+
+    // Set default values for fields that weren't provided
+    const newProductData = {
+      ...body,
+      archived: false, // Always create non-archived
+      status: body.status || "active", // Default to active
+      createdAt: new Date(),
+    };
+
+    // Create the new product
+    const newProduct = new digitalProductModel(newProductData);
+    await newProduct.save();
+
+    return res.status(201).json(
+      {
+        message: "Digital product created successfully",
+        data: newProduct,
+        error: false,
+      },
+    );
+  } catch (error) {
+    console.error("Error in digital product handler:", error);
+
+    // Generic server error
+    return res.status(500).json(
+      {
+        message: "Internal Server Error",
+        data: null,
+        error: error.message || "Unknown error occurred",
+      },
+    );
+  }
+}
+
+const updateDigitalProducts = async (req, res) => {
+  try {
+    const { id, ...updates } = req.body;
+
+    if (!id) {
+      return res.status(400).json(
+        { message: "Product ID is required for update", data: null, error: true }
+      );
+    }
+
+    // Don't allow updating archived status here (use dedicated endpoint)
+    delete updates.archived;
+
+    // Validate proxyType if it's being updated
+    if (
+      updates.proxyType &&
+      !["mobile", "residential", "datacenter"].includes(updates.proxyType)
+    ) {
+      return res.status(400).json(
+        {
+          message:
+            "Invalid proxyType. Must be one of: mobile, residential, datacenter",
+          data: null,
+          error: true,
+        },
+      );
+    }
+
+    // Validate status if it's being updated
+    if (
+      updates.status &&
+      !["active", "expired", "suspended"].includes(updates.status)
+    ) {
+      return res.status(400).json(
+        {
+          message: "Invalid status. Must be one of: active, expired, suspended",
+          data: null,
+          error: true,
+        },
+      );
+    }
+
+    const updatedProduct = await digitalProductModel.findByIdAndUpdate(
+      id,
+      { $set: updates },
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedProduct) {
+      return res.status(404).json(
+        { message: "Digital product not found", data: null, error: true }
+      );
+    }
+
+    return res.status(200).json({
+      message: "Digital product updated successfully",
+      data: updatedProduct,
+      error: false,
+    });
+  } catch (error) {
+    console.error("Error in digital product handler:", error);
+
+    // Generic server error
+    return res.status(500).json(
+      {
+        message: "Internal Server Error",
+        data: null,
+        error: error.message || "Unknown error occurred",
+      },
+    );
+  }
+}
+
+const archiveDigitalProducts = async (req, res) => {
+  try {
+    const { id } = req.body;
+
+    if (!id) {
+      return res.status(400).json(
+        {
+          message: "Product ID is required for archiving",
+          data: null,
+          error: true,
+        }
+      );
+    }
+
+    // Dedicated endpoint to set archived to true
+    const archivedProduct = await digitalProductModel.findByIdAndUpdate(
+      id,
+      { $set: { archived: true } },
+      { new: true }
+    );
+
+    if (!archivedProduct) {
+      return res.status(404).json(
+        { message: "Digital product not found", data: null, error: true }
+      );
+    }
+
+    return res.status(200).json({
+      message: "Digital product archived successfully",
+      data: { id: id, archived: true },
+      error: false,
+    });
+  } catch (error) {
+    console.error("Error in digital product handler:", error);
+
+    // Generic server error
+    return res.status(500).json(
+      {
+        message: "Internal Server Error",
+        data: null,
+        error: error.message || "Unknown error occurred",
+      },
+    );
+  }
+}
+
+const getProducts = async (req, res) => {
+  try {
+    let products = await productModel.find({}).sort({ createdAt: -1 });
+
+    let availablePorts = 0;
+    let totalPorts = 0;
+
+    const assignedServers = products.map(async (product) => {
+      await product.assignedServers.map(async (serverId) => {
+        const server = await serverModel
+          .findById(serverId)
+          .populate("digitalProducts");
+        availablePorts += server?.digitalProducts?.filter(
+          (product) => product.isListed && product.userId === null
+        ).length;
+        totalPorts += server?.digitalProducts?.length;
+        product.availablePorts = availablePorts;
+        product.totalPorts = totalPorts;
+        await product.save();
+      });
+    });
+
+    await Promise.all(assignedServers);
+
+    products = await productModel.find({}).sort({ createdAt: -1 });
+
+    return res.json({
+      data: products,
+      error: false,
+      message: "Products fetched successfully",
+    });
+  } catch (error) {
+    console.error("Error fetching products:", error);
+    return res.status(500).json(
+      { data: null, error: true, message: "Internal Server Error" },
+    );
+  }
+}
+
+const createProduct = async (req, res) => {
+  try {
+    const body = req.body;
+
+    let availablePorts = 0;
+    let totalPorts = 0;
+
+    const assignedServers = body.assignedServers.map(async (serverId) => {
+      const server = await serverModel
+        .findById(serverId)
+        .populate("digitalProducts");
+
+      availablePorts += server?.digitalProducts?.filter(
+        (product) => product.isListed && product.userId === null
+      ).length;
+      totalPorts += server?.digitalProducts?.length;
+    });
+
+    await Promise.all(assignedServers);
+
+    const product = await productModel.create({
+      ...body,
+      availablePorts,
+      totalPorts,
+    });
+
+    await Promise.all(
+      body.assignedServers.map(async (serverId) => {
+        const server = await serverModel.findById(serverId);
+        server.productId = product._id;
+        await server.save();
+
+        const digitalProducts = await digitalProductModel.find({
+          serverId: serverId,
+        });
+        digitalProducts.forEach(async (digitalProduct) => {
+          digitalProduct.prices = body.prices;
+          digitalProduct.productId = product._id;
+          await digitalProduct.save();
+        });
+      })
+    );
+
+    return res.status(201).json(
+      {
+        data: product,
+        error: false,
+      }
+    );
+  } catch (error) {
+    console.error("Error creating product:", error);
+    return res.status(500).json(
+      { data: null, error: true, message: "Internal Server Error" },
+    );
+  }
+}
+
+const getSingleProduct = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const product = await productModel.findById(id);
+
+    if (!product) {
+      return res.status(404).json(
+        { data: null, error: true, message: "Product not found" },
+      );
+    }
+
+    return res.json({
+      data: product,
+      error: false,
+    });
+  } catch (error) {
+    console.error("Error fetching product:", error);
+    return res.status(500).json(
+      { data: null, error: true, message: "Internal Server Error" },
+    );
+  }
+}
+
+const updateProduct = async (request, res) => {
+  try {
+    const body = request.body;
+
+    const { id } = request.params;
+
+    let availablePorts = 0;
+    let totalPorts = 0;
+
+    const assignedServers = body.assignedServers.map(async (serverId) => {
+      const server = await serverModel
+        .findById(serverId)
+        .populate("digitalProducts");
+      server.productId = id;
+
+      const digitalProducts = await digitalProductModel.find({
+        serverId: serverId,
+      });
+      for (const digitalProduct of digitalProducts) {
+        digitalProduct.prices = body.pricing;
+        digitalProduct.productId = id;
+        await digitalProduct.save();
+      }
+      availablePorts += server.digitalProducts.filter(
+        (product) => product.isListed && product.userId === null
+      ).length;
+      totalPorts += server.digitalProducts.length;
+      await server.save();
+    });
+
+    await Promise.all(assignedServers);
+    console.log("this is the body :", body);
+
+    const product = await productModel.findById(id);
+
+    if (product) {
+      product.pricing = body.pricing;
+      product.name = body.name;
+      product.country = body.country;
+      product.carrier = body.carrier;
+      product.assignedServers = body.assignedServers;
+      product.availablePorts = availablePorts;
+      product.totalPorts = totalPorts;
+      product.status = body.status;
+      product.updatedAt = new Date();
+      await product.save();
+    } else {
+      return res.status(404).json(
+        { data: null, error: true, message: "Error updating product" },
+      );
+    }
+
+    return res.json({
+      data: product,
+      error: false,
+    });
+  } catch (error) {
+    console.error("Error updating product:", error);
+    return res.status(500).json(
+      { data: null, error: true, message: "Internal Server Error" },
+    );
+  }
+}
+
+const deleteProduct = async (request, res) => {
+  try {
+    const { id } = request.params;
+
+    const product = await productModel.findByIdAndDelete(id);
+
+    if (!product) {
+      return res.status(404).json(
+        { data: null, error: true, message: "Product not found" },
+      );
+    }
+
+    return res.json({
+      data: null,
+      error: false,
+      message: "Product deleted successfully",
+    });
+  } catch (error) {
+    console.error("Error deleting product:", error);
+    return res.status(500).json(
+      { data: null, error: true, message: "Internal Server Error" },
+    );
+  }
+}
+
+module.exports = {
+  getDigitalProducts,
+  createDigitalProducts,
+  updateDigitalProducts,
+  archiveDigitalProducts,
+  getProducts,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+  getSingleProduct,
+};
