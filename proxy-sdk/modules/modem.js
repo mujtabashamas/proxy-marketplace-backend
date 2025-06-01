@@ -141,6 +141,7 @@ async function rebootModem(auth, imei) {
       error: null,
     };
   } catch (error) {
+    console.log(error);
     console.error("Error rebooting modem:", error.message);
 
     // Special handling if it's a 302 redirect (job created)
@@ -247,7 +248,7 @@ async function applyModemSettings(auth, imei) {
       error: null,
     };
   } catch (error) {
-    console.error("Error applying modem settings:", error.message);
+    console.log(error);
     return {
       message: "Failed to apply modem settings",
       data: null,
@@ -271,7 +272,8 @@ async function applyPortSettings(auth, portID) {
       error: null,
     };
   } catch (error) {
-    console.error("Error applying port settings:", error.message);
+    console.log(error);
+    // console.error("Error applying port settings:", error.message);
     return {
       message: "Failed to apply port settings",
       data: null,
@@ -327,6 +329,7 @@ async function storePort(auth, portData) {
     };
   } catch (error) {
     console.error("Error storing port:", error.message);
+    console.log(error);
     return {
       message: "Failed to store port",
       data: null,

@@ -396,42 +396,26 @@ const createServerPort = async (req, res) => {
         socks_port: port.portSocks5,
         proxy_login: port.username,
         proxy_password: port.password,
-        bandlimin: body?.bandlimin || 0,
-        bandlimout: body?.bandlimout || 0,
-        QUOTA_TYPE: body?.QUOTA_TYPE || "daily",
-        bw_quota: body?.bw_quota || 0,
+        bandlimin: port.bandwidthlimin || 0,
+        bandlimout: port.bandwidthlimout || 0,
+        QUOTA_TYPE: port.quotaType || "daily",
+        bw_quota: port.bw_quota || 0,
       };
 
       // Step 1: Store the port data
       const storeResult = await ProxySDK.storePort(auth, portData);
-
       if (storeResult.error) {
-        return res.status(500).json(
-          {
-            message: storeResult.message || "Failed to store port",
-            data: null,
-            error: storeResult.error,
-          },
-          { status: 500 }
-        );
+        console.log(storeResult);
+        continue;
       }
       // Step 2: Apply settings to the port
       const applyResult = await ProxySDK.applyPortSettings(
         auth,
         portData.portID
       );
-
-      console.log(applyResult);
-
       if (applyResult.error) {
-        return res.status(500).json({
-          message: "Port data stored but settings could not be applied",
-          data: {
-            store: storeResult.data,
-            apply: null,
-          },
-          error: applyResult.error,
-        });
+        console.log(applyResult);
+        continue;
       }
     }
 
