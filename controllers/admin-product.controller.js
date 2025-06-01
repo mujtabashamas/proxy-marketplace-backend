@@ -16,41 +16,43 @@ const getDigitalProducts = async (req, res) => {
   try {
     const { id: productId } = req.query;
 
-    const product = await digitalProductModel.findById(productId);
-    if (!product) {
-      return res.status(404).json(
-        { message: "Digital product not found", data: null, error: true }
-      );
-    }
+    // If ID is provided, get a single product
+    if (productId) {
+      const product = await digitalProductModel.findById(productId);
+      if (!product) {
+        return res.status(404).json(
+          { message: "Digital product not found", data: null, error: true }
+        );
+      }
 
-    return res.status(200).json({
-      message: "Digital product fetched successfully",
-      data: product,
-      error: false,
-    });
-  }
+      return res.status(200).json({
+        message: "Digital product fetched successfully",
+        data: product,
+        error: false,
+      });
+    }
 
     // Get all products without filters
     const products = await digitalProductModel
-    .find({ archived: false })
-    .sort({ createdAt: -1 })
-    .populate("userId", "fullName email");
+      .find({ archived: false })
+      .sort({ createdAt: -1 })
+      .populate("userId", "fullName email");
 
-  return res.status(200).json({
-    message: "Digital products fetched successfully",
-    data: products,
-    error: false,
-  });
-} catch (error) {
-  console.error("Error in digital product handler:", error);
-  return res.status(500).json(
-    {
-      message: "Internal Server Error",
-      data: null,
-      error: error.message || "Unknown error occurred",
-    },
-  );
-}
+    return res.status(200).json({
+      message: "Digital products fetched successfully",
+      data: products,
+      error: false,
+    });
+  } catch (error) {
+    console.error("Error in digital product handler:", error);
+    return res.status(500).json(
+      {
+        message: "Internal Server Error",
+        data: null,
+        error: error.message || "Unknown error occurred",
+      },
+    );
+  }
 }
 
 const createDigitalProducts = async (req, res) => {
