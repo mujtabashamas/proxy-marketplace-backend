@@ -1,5 +1,5 @@
 const axios = require("axios");
-const qs = require("qs")
+const qs = require("qs");
 
 // Helper function to normalize baseURL by removing trailing slashes
 function normalizeBaseUrl(url) {
@@ -7,7 +7,6 @@ function normalizeBaseUrl(url) {
   if (!url.startsWith("http://") && !url.startsWith("https://")) {
     url = "http://" + url;
   }
-
 
   return url ? url.replace(/\/+$/, "") : url;
 }
@@ -90,6 +89,7 @@ async function getModemStatus(auth, arg) {
 
 async function resetIP(auth, imei) {
   try {
+    console.log("resetIP", imei);
     const baseURL = normalizeBaseUrl(auth.baseURL);
     const endpoint = `${baseURL}/apix/reset_modem_by_imei?IMEI=${imei}`;
     const res = await axios.get(endpoint, {
@@ -99,7 +99,6 @@ async function resetIP(auth, imei) {
       },
     });
 
-    console.log(res.data);
     return {
       message: "IP reset successfully",
       data: res.data,
@@ -126,7 +125,7 @@ async function rebootModem(auth, imei) {
   }
 
   try {
-    const url = `${baseURL}/apix/reboot_modem_by_imei?IMEI=${encodeURIComponent(imei)}`;
+    const url = `${baseURL}/modem/reboot?imei=${encodeURIComponent(imei)}`;
     // add timeout 160 1secs
     const res = await axios.get(url, {
       auth: {
@@ -310,6 +309,10 @@ async function purgePort(auth, portID) {
 async function storePort(auth, portData) {
   const baseURL = normalizeBaseUrl(auth.baseURL);
 
+  console.log("portData", portData);
+  console.log("baseURL", baseURL);
+  console.log("auth", auth);
+
   try {
     const res = await axios.post(
       `${baseURL}/crud/store_port`,
@@ -445,7 +448,7 @@ async function setRotationTime(auth, imei, name, rotationTime) {
           IMEI: imei,
           name: name,
           AUTO_IP_ROTATION: rotationTime,
-        })
+        }),
       }),
       {
         auth: {

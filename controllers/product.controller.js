@@ -1,7 +1,7 @@
 const jwt = require("jsonwebtoken");
 const Product = require("../models/product.model.js");
+const digitalProductModel = require("../models/digital.product.model.js");
 const User = require("../models/user.model.js");
-
 
 const authenticateUser = async (req, res) => {
   try {
@@ -29,23 +29,47 @@ const getProducts = async (req, res) => {
   if (!user || user.error) return; // Error response already sent in authenticateUser
 
   try {
+    const products = await Product.find({ status: "active" }).populate(
+      "assignedServers"
+    );
 
-    const products = await Product.find({ status: "active" }).populate("assignedServers");
-
-    const assignedModemIds = new Set((user.assignedModems || []).map(m => m.toString()));
+    // const assignedModemIds = new Set(
+    //   (user.assignedModems || []).map((m) => m.toString())
+    // );
 
     const allProducts = [];
 
-    for (const product of products) {
-      let availableModemsList = [];
+    // First, get all unique port IDs from all products
+    const allPortIds = [
+      ...new Set(products.flatMap((p) => p.availablePortsId)),
+    ];
 
-      for (const server of product.assignedServers) {
-        const filtered = server.modems.filter(modem => {
-          const modemId = modem._id?.toString() || modem.toString();
-          return !assignedModemIds.has(modemId);
-        });
-        availableModemsList.push(...filtered);
+    // Fetch all ports with their modem data in a single query
+    const ports = await digitalProductModel
+      .find({ _id: { $in: allPortIds } })
+      .populate("modemId")
+      .lean();
+
+    // Create a map of portId to modemId for quick lookup
+    const portToModemMap = new Map(
+      ports.map((port) => [port._id.toString(), port.modemId._id])
+    );
+
+    // Process each product
+    for (const product of products) {
+      // Use a Set to automatically handle deduplication
+      const uniqueModemIds = new Set();
+
+      for (const portId of product.availablePortsId) {
+        const modemId = portToModemMap.get(portId.toString());
+        if (modemId) {
+          uniqueModemIds.add(modemId.toString());
+        }
       }
+
+      const availableModemsList = Array.from(uniqueModemIds);
+
+      console.log("availableModemsList", availableModemsList);
 
       allProducts.push({
         product,
@@ -69,5 +93,5 @@ const getProducts = async (req, res) => {
 };
 
 module.exports = {
-  getProducts
-}
+  getProducts,
+};

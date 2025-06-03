@@ -1,33 +1,39 @@
-
 const userModel = require("../models/user.model");
 const transferModel = require("../models/transfer.model");
 const paymentModel = require("../models/payment.model");
 const transactionModel = require("../models/transaction.model");
-const { getNowPaymentsToken, getUserBalance } = require("../service/nowpayment.service");
+const {
+  getNowPaymentsToken,
+  getUserBalance,
+} = require("../service/nowpayment.service");
 const digitalProductModel = require("../models/digital.product.model");
 const modemModel = require("../models/modem.model");
 const serverModel = require("../models/server.model");
 const productModel = require("../models/product.model");
+
 const settingModel = require("../models/setting.model");
 const ProxySDK = require("../proxy-sdk");
 const SALT_ROUNDS = 10;
 
-const { syncServerAll, testServerConnection, syncServerCron } = require("../service/server.service")
+const {
+  syncServerAll,
+  testServerConnection,
+  syncServerCron,
+} = require("../service/server.service");
 
 const getServers = async (req, res) => {
   const { id, searchQuery } = req.query;
   try {
     // If ID is provided, get a single server
     if (id) {
-
       const server = await serverModel
         .findById(id)
         .populate("modems")
         .populate("digitalProducts");
       if (!server) {
-        return res.status(404).json(
-          { message: "Server not found", data: null, error: true }
-        );
+        return res
+          .status(404)
+          .json({ message: "Server not found", data: null, error: true });
       }
 
       // Enrich server with counts
@@ -101,11 +107,11 @@ const getServers = async (req, res) => {
     });
   } catch (error) {
     console.error("Error fetching servers:", error);
-    return res.status(401).json(
-      { message: "Unauthorized", data: null, error: true }
-    );
+    return res
+      .status(401)
+      .json({ message: "Unauthorized", data: null, error: true });
   }
-}
+};
 
 const createServer = async (req, res) => {
   let body = req.body;
@@ -113,15 +119,17 @@ const createServer = async (req, res) => {
     // Basic validation
     const requiredFields = ["name", "url", "username", "password"];
 
-    let live = await testServerConnection(body.username, body.password, body.url);
+    let live = await testServerConnection(
+      body.username,
+      body.password,
+      body.url
+    );
     if (!live) {
-      return res.status(400).json(
-        {
-          message: "Server is not live or wrongs creds",
-          data: null,
-          error: true,
-        }
-      );
+      return res.status(400).json({
+        message: "Server is not live or wrongs creds",
+        data: null,
+        error: true,
+      });
     }
 
     const missingFields = requiredFields.filter(
@@ -129,13 +137,11 @@ const createServer = async (req, res) => {
     );
 
     if (missingFields.length > 0) {
-      return res.status(400).json(
-        {
-          message: `Missing required fields: ${missingFields.join(", ")}`,
-          data: null,
-          error: true,
-        }
-      );
+      return res.status(400).json({
+        message: `Missing required fields: ${missingFields.join(", ")}`,
+        data: null,
+        error: true,
+      });
     }
 
     // if no http in url add
@@ -153,20 +159,18 @@ const createServer = async (req, res) => {
 
     syncServerAll(newServer);
 
-    return res.status(201).json(
-      {
-        message: "Server created successfully",
-        data: newServer,
-        error: false,
-      }
-    );
+    return res.status(201).json({
+      message: "Server created successfully",
+      data: newServer,
+      error: false,
+    });
   } catch (error) {
     console.error("Error creating server:", error);
-    return res.status(401).json(
-      { message: "Unauthorized", data: null, error: true }
-    );
+    return res
+      .status(401)
+      .json({ message: "Unauthorized", data: null, error: true });
   }
-}
+};
 
 const updateServer = async (req, res) => {
   const { id, ...updates } = req.body;
@@ -178,37 +182,37 @@ const updateServer = async (req, res) => {
   }
   try {
     if (!id) {
-      return res.status(400).json(
-        {
-          message: "Server ID is required for update",
-          data: null,
-          error: true,
-        }
-      );
+      return res.status(400).json({
+        message: "Server ID is required for update",
+        data: null,
+        error: true,
+      });
     }
 
     const server = await serverModel.findById(id);
     if (!server) {
-      return res.status(404).json(
-        { message: "Server not found", data: null, error: true }
-      );
+      return res
+        .status(404)
+        .json({ message: "Server not found", data: null, error: true });
     }
 
     const auth = {
       username: updates.username === "" ? server.username : updates.username,
       password: updates.password === "" ? server.password : updates.password,
       baseURL: updates.url === "" ? server.url : updates.url,
-    }
+    };
 
-    const live = await testServerConnection(auth.username, auth.password, auth.baseURL);
+    const live = await testServerConnection(
+      auth.username,
+      auth.password,
+      auth.baseURL
+    );
     if (!live) {
-      return res.status(400).json(
-        {
-          message: "Server is not live or wrongs creds",
-          data: null,
-          error: true,
-        }
-      );
+      return res.status(400).json({
+        message: "Server is not live or wrongs creds",
+        data: null,
+        error: true,
+      });
     }
 
     const updatedServer = await serverModel.findByIdAndUpdate(
@@ -218,9 +222,9 @@ const updateServer = async (req, res) => {
     );
 
     if (!updatedServer) {
-      return res.status(404).json(
-        { message: "Server not found", data: null, error: true }
-      );
+      return res
+        .status(404)
+        .json({ message: "Server not found", data: null, error: true });
     }
 
     return res.status(200).json({
@@ -230,31 +234,29 @@ const updateServer = async (req, res) => {
     });
   } catch (error) {
     console.error("Error updating server:", error);
-    return res.status(401).json(
-      { message: "Unauthorized", data: null, error: true }
-    );
+    return res
+      .status(401)
+      .json({ message: "Unauthorized", data: null, error: true });
   }
-}
+};
 
 const deleteServer = async (req, res) => {
   const { id } = req.query;
   try {
     if (!id) {
-      return res.status(400).json(
-        {
-          message: "Server ID is required for deletion",
-          data: null,
-          error: true,
-        }
-      );
+      return res.status(400).json({
+        message: "Server ID is required for deletion",
+        data: null,
+        error: true,
+      });
     }
 
     // Find the server and its associated modems/products
     const server = await serverModel.findById(id);
     if (!server) {
-      return res.status(404).json(
-        { message: "Server not found", data: null, error: true }
-      );
+      return res
+        .status(404)
+        .json({ message: "Server not found", data: null, error: true });
     }
 
     // Delete all modems linked to this server
@@ -282,11 +284,11 @@ const deleteServer = async (req, res) => {
     });
   } catch (error) {
     console.error("Error in server handler:", error);
-    return res.status(401).json(
-      { message: "Unauthorized", data: null, error: true }
-    );
+    return res
+      .status(401)
+      .json({ message: "Unauthorized", data: null, error: true });
   }
-}
+};
 
 const getUnassignedServers = async (req, res) => {
   try {
@@ -294,21 +296,20 @@ const getUnassignedServers = async (req, res) => {
       productId: null,
     });
 
-    console.log("This is servers", servers);
-
-    return res.status(200).json(
-      { message: "Servers fetched successfully", data: servers, error: false },
-    );
+    return res.status(200).json({
+      message: "Servers fetched successfully",
+      data: servers,
+      error: false,
+    });
   } catch (error) {
-    return res.status(500).json(
-      { message: error.message, data: null, error: true },
-    );
+    return res
+      .status(500)
+      .json({ message: error.message, data: null, error: true });
   }
-}
+};
 
 const syncAllServers = async (req, res) => {
   try {
-
     // Find all servers
     const servers = await serverModel.find();
 
@@ -334,27 +335,28 @@ const syncAllServers = async (req, res) => {
     });
   } catch (error) {
     console.error("Error in synchronization process:", error);
-    return res.status(500).json(
-      {
-        data: null,
-        message: "Error in synchronization process",
-        error: error.message || "Unknown error",
-      },
-    );
+    return res.status(500).json({
+      data: null,
+      message: "Error in synchronization process",
+      error: error.message || "Unknown error",
+    });
   }
-}
+};
 
 const createServerPort = async (req, res) => {
   try {
-    let { bandlimin, bandlimout, bw_quota, QUOTA_TYPE, assignedServers } = req.body;
+    let { bandlimin, bandlimout, bw_quota, QUOTA_TYPE, assignedServers } =
+      req.body;
 
     const server = await serverModel.findById(assignedServers);
 
     if (!server) {
-      return res.status(404).json(
-        { message: "Server not found", data: null, error: true },
-        { status: 404 }
-      );
+      return res
+        .status(404)
+        .json(
+          { message: "Server not found", data: null, error: true },
+          { status: 404 }
+        );
     }
 
     const auth = {
@@ -369,7 +371,11 @@ const createServerPort = async (req, res) => {
 
     if (updatePorts.length === 0) {
       return res.status(404).json(
-        { message: "No ports found for this server", data: null, error: true },
+        {
+          message: "No ports found for this server",
+          data: null,
+          error: true,
+        },
         { status: 404 }
       );
     }
@@ -421,15 +427,13 @@ const createServerPort = async (req, res) => {
     });
   } catch (error) {
     console.error("Error creating/updating port:", error);
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      },
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
   }
-}
+};
 
 module.exports = {
   getServers,

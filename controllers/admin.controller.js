@@ -2,7 +2,10 @@ const userModel = require("../models/user.model");
 const transferModel = require("../models/transfer.model");
 const paymentModel = require("../models/payment.model");
 const transactionModel = require("../models/transaction.model");
-const { getNowPaymentsToken, getUserBalance } = require("../service/nowpayment.service");
+const {
+  getNowPaymentsToken,
+  getUserBalance,
+} = require("../service/nowpayment.service");
 const digitalProductModel = require("../models/digital.product.model");
 const modemModel = require("../models/modem.model");
 const serverModel = require("../models/server.model");
@@ -37,7 +40,12 @@ const getAnalytics = async (req, res) => {
     // Calculate total revenue from finished transfers
     const revenueAggregation = await paymentModel.aggregate([
       { $match: { status: "finished" } }, // Filter for finished transfers
-      { $group: { _id: null, totalRevenue: { $sum: "$result.amount_received" } } }, // Sum the 'amount' field
+      {
+        $group: {
+          _id: null,
+          totalRevenue: { $sum: "$result.amount_received" },
+        },
+      }, // Sum the 'amount' field
     ]);
 
     // Extract the total revenue, default to 0 if no finished transfers
@@ -55,7 +63,9 @@ const getAnalytics = async (req, res) => {
       totalRevenue,
     };
 
-    const transactions = await transactionModel.find({});
+    const transactions = await transactionModel.find({
+      type: { $ne: "Manual Adjustment" },
+    });
     const users = await userModel.find({});
 
     return res.status(200).json({
@@ -75,7 +85,7 @@ const getAnalytics = async (req, res) => {
       error: error.message || error,
     });
   }
-}
+};
 
 const getPayment = async (req, res) => {
   try {
@@ -146,15 +156,23 @@ const getPayment = async (req, res) => {
     console.error("Error fetching payments:", error);
     if (error.kind === "ObjectId") {
       // Catch invalid ObjectId from populate or filter
-      return res.status(400).json(
-        { message: "Invalid ID format provided", data: null, error: true }
-      );
+      return res
+        .status(400)
+        .json({
+          message: "Invalid ID format provided",
+          data: null,
+          error: true,
+        });
     }
-    return res.status(500).json(
-      { message: "Internal Server Error", data: null, error: error.message || error }
-    );
+    return res
+      .status(500)
+      .json({
+        message: "Internal Server Error",
+        data: null,
+        error: error.message || error,
+      });
   }
-}
+};
 
 const getSetting = async (req, res) => {
   let setting = await settingModel.findOne();
@@ -168,7 +186,7 @@ const getSetting = async (req, res) => {
       defaultSettings: setting.defaultSettings,
     },
   });
-}
+};
 
 const updateSetting = async (req, res) => {
   let setting = await settingModel.findOne();
@@ -204,7 +222,7 @@ const updateSetting = async (req, res) => {
     },
     message: "Settings updated successfully",
   });
-}
+};
 
 const getTransactions = async (req, res) => {
   try {
@@ -251,15 +269,18 @@ const getTransactions = async (req, res) => {
     });
   } catch (error) {
     console.error("Error fetching transactions:", error);
-    return res.status(500).json(
-      { message: "Failed to fetch transactions", data: null, error: true },
-    );
+    return res
+      .status(500)
+      .json({
+        message: "Failed to fetch transactions",
+        data: null,
+        error: true,
+      });
   }
-}
+};
 
 const getTransfer = async (req, res) => {
   try {
-
     const { status, userId } = req.query;
 
     // --- Filtering Logic ---
@@ -328,15 +349,23 @@ const getTransfer = async (req, res) => {
     console.error("Error fetching transfers:", error);
     if (error.kind === "ObjectId") {
       // Catch invalid ObjectId from populate or filter
-      return res.status(400).json(
-        { message: "Invalid ID format provided", data: null, error: true },
-      );
+      return res
+        .status(400)
+        .json({
+          message: "Invalid ID format provided",
+          data: null,
+          error: true,
+        });
     }
-    return res.status(500).json(
-      { message: "Internal Server Error", data: null, error: error.message || error },
-    );
+    return res
+      .status(500)
+      .json({
+        message: "Internal Server Error",
+        data: null,
+        error: error.message || error,
+      });
   }
-}
+};
 
 module.exports = {
   getAnalytics,
@@ -344,5 +373,5 @@ module.exports = {
   getSetting,
   updateSetting,
   getTransactions,
-  getTransfer
+  getTransfer,
 };

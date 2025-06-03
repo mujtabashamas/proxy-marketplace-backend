@@ -1,11 +1,11 @@
-const User = require('../models/user.model');
-const Payment = require('../models/payment.model');
-const Transaction = require('../models/transaction.model');
+const User = require("../models/user.model");
+const Payment = require("../models/payment.model");
+const Transaction = require("../models/transaction.model");
 
 const {
   getNowPaymentsToken,
   getPaymentStatus,
-  createDirectPayment
+  createDirectPayment,
 } = require("../service/nowpayment.service");
 const packages = require("../constants/packages.json");
 
@@ -13,10 +13,17 @@ const getUserBalance = async (req, res) => {
   try {
     const user = req.user;
     if (!user) {
-      return res.status(404).json(
-        { message: "User not found", data: null, error: "USER_NOT_FOUND" },
-      );
+      return res
+        .status(404)
+        .json({
+          message: "User not found",
+          data: null,
+          error: "USER_NOT_FOUND",
+        });
     }
+
+    // Balance should be in Whole Number
+    user.balance = Number(user.balance);
 
     // --- 6. Return Response ---
     return res.status(200).json({
@@ -34,29 +41,27 @@ const getUserBalance = async (req, res) => {
     );
 
     // Generic internal error
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "An unknown error occurred",
-      },
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "An unknown error occurred",
+    });
   }
-}
+};
 
 /**
  * Creates a payment for a user
- * 
+ *
  * @param {Object} req - Express request object
  * @param {Object} res - Express response object
- * 
+ *
  * @returns {Promise<Object>} - Response data
- * 
+ *
  * @throws {Error} - If user is not found or payment creation fails
  */
 const createUserPayment = async (req, res) => {
   try {
-    const user = req.user
+    const user = req.user;
     if (!user) {
       return res.status(404).json({
         message: "User not found",
@@ -90,8 +95,8 @@ const createUserPayment = async (req, res) => {
       // Always create a payment (remove transfer logic)
       const paymentResult = await createDirectPayment({
         price_amount: price,
-        price_currency: 'usd',
-        pay_currency: 'usdtbsc',
+        price_currency: "usd",
+        pay_currency: "usdtbsc",
       });
       if (paymentResult.error) {
         return res.status(500).json({
@@ -143,34 +148,34 @@ const createUserPayment = async (req, res) => {
       error: true,
     });
   }
-}
+};
 
 const deposits = async (req, res) => {
   let userId; // For logging in catch block
 
   try {
-
     userId = req.user._id;
 
     // --- 2. Connect DB & Verify User Exists (Optional but good practice) ---
     // Optional: Check if user still exists in DB
     const userExists = req.user;
     if (!userExists) {
-      return res.status(404).json(
-        { message: "User not found", data: null, error: "USER_NOT_FOUND" },
-      );
+      return res
+        .status(404)
+        .json({
+          message: "User not found",
+          data: null,
+          error: "USER_NOT_FOUND",
+        });
     }
 
     // --- 3. Fetch Finished Payments (Deposits) ---
-    const deposits = await Payment
-      .find({
-        userId: userId, // Filter by the authenticated user's ID
-        status: { $in: ["finished", "waiting"] }, // Filter by status 'finished'
-      })
-      .sort({ createdAt: -1 }); // Sort by newest first
+    const deposits = await Payment.find({
+      userId: userId, // Filter by the authenticated user's ID
+      status: { $in: ["finished", "waiting"] }, // Filter by status 'finished'
+    }).sort({ createdAt: -1 }); // Sort by newest first
     // --- Fetch Transactions ---
-    const transactions = await Transaction
-      .find({ userId: userId })
+    const transactions = await Transaction.find({ userId: userId })
       .sort({ createdAt: -1 })
       .populate("productId");
     // .select("-result -userId -amount -currency"); // Select fields to return, exclude sensitive/internal ones
@@ -190,23 +195,21 @@ const deposits = async (req, res) => {
     );
 
     // Generic internal error
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "An unknown error occurred",
-      },
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "An unknown error occurred",
+    });
   }
-}
+};
 
 const newPayment = async (req, res) => {
   try {
     const user = req.user;
     if (!user) {
-      return res.status(404).json(
-        { message: "User not found", data: null, error: true },
-      );
+      return res
+        .status(404)
+        .json({ message: "User not found", data: null, error: true });
     }
 
     user.paymentId = null;
@@ -219,37 +222,33 @@ const newPayment = async (req, res) => {
     });
   } catch (error) {
     console.error("Error setting paymentId to null:", error);
-    return res.status(500).json(
-      { message: "Internal server error", data: null, error: true },
-    );
+    return res
+      .status(500)
+      .json({ message: "Internal server error", data: null, error: true });
   }
-}
+};
 
 const getStatus = async (req, res) => {
   try {
     const user = req.user;
 
     if (!user) {
-      return res.status(401).json(
-        {
-          message: "User not authenticated",
-          data: null,
-          error: true,
-        },
-      );
+      return res.status(401).json({
+        message: "User not authenticated",
+        data: null,
+        error: true,
+      });
     }
 
     // Check if user has a pending payment
     if (user.paymentId) {
       const payment = await Payment.findById(user.paymentId);
       if (!payment) {
-        return res.status(404).json(
-          {
-            message: "Payment not found",
-            data: null,
-            error: true,
-          },
-        );
+        return res.status(404).json({
+          message: "Payment not found",
+          data: null,
+          error: true,
+        });
       }
 
       const paymentStatus = await getPaymentStatus(payment.result.payment_id);
@@ -334,15 +333,13 @@ const getStatus = async (req, res) => {
     });
   } catch (error) {
     console.error("Error getting subscription status:", error);
-    return res.status(500).json(
-      {
-        message: "Internal server error",
-        data: null,
-        error: true,
-      },
-    );
+    return res.status(500).json({
+      message: "Internal server error",
+      data: null,
+      error: true,
+    });
   }
-}
+};
 
 const nowPaymentWebhook = async (req, res) => {
   try {
@@ -351,7 +348,9 @@ const nowPaymentWebhook = async (req, res) => {
     console.log(paymentData);
 
     if (paymentData?.payment_id) {
-      const payment = await Payment.findOne({ paymentId: paymentData?.payment_id });
+      const payment = await Payment.findOne({
+        paymentId: paymentData?.payment_id,
+      });
       if (!payment) {
         return res.status(404).json({
           message: "Payment not found",
@@ -381,11 +380,11 @@ const nowPaymentWebhook = async (req, res) => {
     });
   } catch (error) {
     console.error("Error getting subscription status:", error);
-    return res.status(500).json(
-      { message: "Internal server error", data: null, error: true },
-    );
+    return res
+      .status(500)
+      .json({ message: "Internal server error", data: null, error: true });
   }
-}
+};
 
 module.exports = {
   createUserPayment,
@@ -393,5 +392,5 @@ module.exports = {
   newPayment,
   getStatus,
   getUserBalance,
-  nowPaymentWebhook
-}
+  nowPaymentWebhook,
+};

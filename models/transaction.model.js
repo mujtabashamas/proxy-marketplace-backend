@@ -17,7 +17,6 @@ const transactionSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ["purchase", "extend", "Credit Added", "Credit Removed", "Refund"],
       required: true,
     },
     amount: { type: Number, required: true },
@@ -38,6 +37,5 @@ const transactionSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
-
 
 module.exports = mongoose.model("Transaction", transactionSchema);

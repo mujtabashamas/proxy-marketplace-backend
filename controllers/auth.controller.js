@@ -1,4 +1,4 @@
-const User = require('../models/user.model.js')
+const User = require("../models/user.model.js");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
@@ -15,7 +15,7 @@ const login = async (req, res) => {
       });
     }
 
-    const user = await User.findOne({ email }).select('+password'); // explicitly select password
+    const user = await User.findOne({ email }).select("+password"); // explicitly select password
 
     if (!user || !(await bcrypt.compare(password, user.password))) {
       return res.status(401).json({
@@ -29,12 +29,14 @@ const login = async (req, res) => {
       expiresIn: "7d",
     });
 
-    res.cookie('auth_token', token, {
-      domain: process.env.NEXT_PUBLIC_ENVIROMENT?.includes("prod") ? "example.com" : "localhost",
+    res.cookie("auth_token", token, {
+      domain: process.env.NEXT_PUBLIC_ENVIROMENT?.includes("prod")
+        ? "example.com"
+        : "localhost",
       httpOnly: true,
-      path: '/',
+      path: "/",
       secure: process.env.NEXT_PUBLIC_ENVIROMENT?.includes("prod"),
-      sameSite: 'lax',
+      sameSite: "lax",
       maxAge: 60 * 60 * 24 * 7 * 1000, // 1 week in milliseconds
     });
 
@@ -70,13 +72,11 @@ const register = async (req, res) => {
 
     const existing = await User.findOne({ email });
     if (existing) {
-      return res.status(400).json(
-        {
-          data: null,
-          message: null,
-          error: "User already exists",
-        },
-      );
+      return res.status(400).json({
+        data: null,
+        message: null,
+        error: "User already exists",
+      });
     }
 
     const hashed = await bcrypt.hash(password, 10);
@@ -103,33 +103,31 @@ const register = async (req, res) => {
       token,
     }; // token returned in response
 
-    res.cookie('auth_token', token, {
-      domain: process.env.NEXT_PUBLIC_ENVIROMENT?.includes("prod") ? "example.com" : "localhost",
+    res.cookie("auth_token", token, {
+      domain: process.env.NEXT_PUBLIC_ENVIROMENT?.includes("prod")
+        ? "example.com"
+        : "localhost",
       httpOnly: true,
-      path: '/',
+      path: "/",
       secure: process.env.NEXT_PUBLIC_ENVIROMENT?.includes("prod"),
-      sameSite: 'lax',
+      sameSite: "lax",
       maxAge: 60 * 60 * 24 * 7 * 1000, // 1 week in milliseconds
     });
 
-    return res.status(200).json(
-      {
-        data,
-        message: "Registered successfully",
-        error: null,
-      },
-    );
+    return res.status(200).json({
+      data,
+      message: "Registered successfully",
+      error: null,
+    });
   } catch (err) {
     console.error("[REGISTER ERROR]", err);
-    return res.status(500).json(
-      {
-        data: null,
-        message: null,
-        error: "Internal Server Error",
-      },
-    );
+    return res.status(500).json({
+      data: null,
+      message: null,
+      error: "Internal Server Error",
+    });
   }
-}
+};
 
 const forgotPassword = async (req, res) => {
   try {
@@ -138,13 +136,11 @@ const forgotPassword = async (req, res) => {
     const user = req.user;
 
     if (user.resetCodeExpiry && user.resetCodeExpiry > new Date()) {
-      return res.status(400).json(
-        {
-          message: "Reset code already sent",
-          data: null,
-          error: "Reset code already sent",
-        },
-      );
+      return res.status(400).json({
+        message: "Reset code already sent",
+        data: null,
+        error: "Reset code already sent",
+      });
     }
 
     const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
@@ -154,16 +150,16 @@ const forgotPassword = async (req, res) => {
 
     // You can trigger email sending here using a mailer service
 
-    return res.status(200).json(
-      { message: "Reset code sent", data: { resetCode }, error: null },
-    );
+    return res
+      .status(200)
+      .json({ message: "Reset code sent", data: { resetCode }, error: null });
   } catch (err) {
     console.error("[FORGET PASSWORD ERROR]", err);
-    return res.status(500).json(
-      { message: "Server error", data: null, error: err.message },
-    );
+    return res
+      .status(500)
+      .json({ message: "Server error", data: null, error: err.message });
   }
-}
+};
 
 const resetPassword = async (req, res) => {
   try {
@@ -171,29 +167,27 @@ const resetPassword = async (req, res) => {
 
     const user = req.user;
     if (!user) {
-      return res.status(404).json(
-        { message: "User not found", data: null, error: "User not found" },
-      );
+      return res.status(404).json({
+        message: "User not found",
+        data: null,
+        error: "User not found",
+      });
     }
 
     if (user.resetCodeExpiry && user.resetCodeExpiry < new Date()) {
-      return res.status(400).json(
-        {
-          message: "Reset code expired",
-          data: null,
-          error: "Reset code expired",
-        },
-      );
+      return res.status(400).json({
+        message: "Reset code expired",
+        data: null,
+        error: "Reset code expired",
+      });
     }
 
     if (password !== confirmPassword) {
-      return res.status(400).json(
-        {
-          message: "Passwords do not match",
-          data: true,
-          error: "Passwords do not match",
-        },
-      );
+      return res.status(400).json({
+        message: "Passwords do not match",
+        data: true,
+        error: "Passwords do not match",
+      });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -202,16 +196,18 @@ const resetPassword = async (req, res) => {
     user.resetCodeExpiry = null;
     await user.save();
 
-    return res.status(200).json(
-      { message: "Password updated successfully", data: true, error: null },
-    );
+    return res.status(200).json({
+      message: "Password updated successfully",
+      data: true,
+      error: null,
+    });
   } catch (err) {
     console.error("[RESET PASSWORD ERROR]", err);
-    return res.status(500).json(
-      { message: "Server error", data: null, error: err.message },
-    );
+    return res
+      .status(500)
+      .json({ message: "Server error", data: null, error: err.message });
   }
-}
+};
 
 const updatePassword = async (req, res) => {
   const SALT_ROUNDS = 10;
@@ -361,15 +357,13 @@ const updateProfile = async (req, res) => {
       });
     }
 
-    const updatedUser = await User
-      .findByIdAndUpdate(
-        currentUser._id,
-        { $set: updateData },
-        { new: true, runValidators: true }
-      )
-      .select(
-        "fullName email avatarUrl isSubscribed subscriptionExpiryDate balance createdAt updatedAt"
-      );
+    const updatedUser = await User.findByIdAndUpdate(
+      currentUser._id,
+      { $set: updateData },
+      { new: true, runValidators: true }
+    ).select(
+      "fullName email avatarUrl isSubscribed subscriptionExpiryDate balance createdAt updatedAt"
+    );
 
     return res.json({
       message: "Profile updated successfully",
@@ -384,7 +378,7 @@ const updateProfile = async (req, res) => {
       error: error.message || "An unknown error occurred",
     });
   }
-}
+};
 
 const verifyToken = async (req, res) => {
   try {
@@ -403,7 +397,7 @@ const verifyToken = async (req, res) => {
       error: err.message,
     });
   }
-}
+};
 
 module.exports = {
   login,
@@ -412,5 +406,5 @@ module.exports = {
   resetPassword,
   updatePassword,
   updateProfile,
-  verifyToken
+  verifyToken,
 };

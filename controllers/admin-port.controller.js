@@ -1,9 +1,11 @@
-
 const userModel = require("../models/user.model");
 const transferModel = require("../models/transfer.model");
 const paymentModel = require("../models/payment.model");
 const transactionModel = require("../models/transaction.model");
-const { getNowPaymentsToken, getUserBalance } = require("../service/nowpayment.service");
+const {
+  getNowPaymentsToken,
+  getUserBalance,
+} = require("../service/nowpayment.service");
 const digitalProductModel = require("../models/digital.product.model");
 const modemModel = require("../models/modem.model");
 const serverModel = require("../models/server.model");
@@ -16,7 +18,15 @@ const mongoose = require("mongoose");
 
 const getPortInfo = async (req, res) => {
   try {
-    const { portId, serverId, modemId, userId, startDate, endDate, searchQuery } = req.query;
+    const {
+      portId,
+      serverId,
+      modemId,
+      userId,
+      startDate,
+      endDate,
+      searchQuery,
+    } = req.query;
 
     // If a specific port is requested
     if (portId) {
@@ -34,7 +44,7 @@ const getPortInfo = async (req, res) => {
         baseURL: server.url,
       };
       const ipRotationLog = await ProxySDK.getIPRotationLog(auth, modem.imei);
-      console.log(ipRotationLog);
+
       let bandwidth;
       if (!startDate || !endDate) {
         bandwidth = await ProxySDK.getPortBandwidth(auth, portId);
@@ -205,15 +215,13 @@ const getPortInfo = async (req, res) => {
     }
   } catch (error) {
     console.error(`Error processing port request:`, error);
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      },
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
   }
-}
+};
 
 const createPort = async (req, res) => {
   try {
@@ -243,7 +251,7 @@ const createPort = async (req, res) => {
     if (!portID) {
       portID = await generateUnique(
         "portID",
-        () => `XENPORT_${Math.floor(100 + Math.random() * 900)}`,
+        () => `XENPORT${Math.floor(100 + Math.random() * 900)}`,
         digitalProductModel,
         "portID"
       );
@@ -252,46 +260,65 @@ const createPort = async (req, res) => {
       proxy_login = await generateUnique(
         "proxy_login",
         () => {
-          // Generate a more random username with letters and numbers
-          const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-          const length = 8 + Math.floor(Math.random() * 4); // 8-11 characters
-          let username = 'user_';
-          for (let i = 0; i < length; i++) {
+          // Generate a random alphanumeric username with mixed case
+          const chars =
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+          const length = 10 + Math.floor(Math.random() * 6); // 10-15 characters
+          let username = "";
+
+          // Ensure first character is a letter
+          username += chars.charAt(Math.floor(Math.random() * 52));
+
+          // Add remaining characters
+          for (let i = 1; i < length; i++) {
             username += chars.charAt(Math.floor(Math.random() * chars.length));
           }
+
           return username;
         },
         digitalProductModel,
         "username"
       );
     }
+
     if (!proxy_password) {
       proxy_password = await generateUnique(
         "proxy_password",
         () => {
-          // Generate a strong random password with mixed case, numbers and special chars
-          const upperChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-          const lowerChars = 'abcdefghijklmnopqrstuvwxyz';
-          const numbers = '0123456789';
-          const specialChars = '!@#$%^&*()-_=+[]{}|;:,.<>?';
-          const allChars = upperChars + lowerChars + numbers + specialChars;
+          // Generate a strong random password with mixed case letters and numbers
+          const upperChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+          const lowerChars = "abcdefghijklmnopqrstuvwxyz";
+          const numbers = "0123456789";
+          const allChars = upperChars + lowerChars + numbers;
 
-          const length = 12 + Math.floor(Math.random() * 4); // 12-15 characters
-          let password = '';
+          const length = 14 + Math.floor(Math.random() * 7); // 14-20 characters
+          let password = [];
 
           // Ensure at least one of each type
-          password += upperChars.charAt(Math.floor(Math.random() * upperChars.length));
-          password += lowerChars.charAt(Math.floor(Math.random() * lowerChars.length));
-          password += numbers.charAt(Math.floor(Math.random() * numbers.length));
-          password += specialChars.charAt(Math.floor(Math.random() * specialChars.length));
+          password.push(
+            upperChars.charAt(Math.floor(Math.random() * upperChars.length))
+          );
+          password.push(
+            lowerChars.charAt(Math.floor(Math.random() * lowerChars.length))
+          );
+          password.push(
+            numbers.charAt(Math.floor(Math.random() * numbers.length))
+          );
 
           // Fill the rest randomly
-          for (let i = 4; i < length; i++) {
-            password += allChars.charAt(Math.floor(Math.random() * allChars.length));
+          for (let i = 3; i < length; i++) {
+            password.push(
+              allChars.charAt(Math.floor(Math.random() * allChars.length))
+            );
           }
 
-          // Shuffle the password characters
-          return password.split('').sort(() => 0.5 - Math.random()).join('');
+          // Shuffle the password array
+          for (let i = password.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [password[i], password[j]] = [password[j], password[i]];
+          }
+
+          return password.join("");
         },
         digitalProductModel,
         "password"
@@ -321,6 +348,25 @@ const createPort = async (req, res) => {
 
     const setting = await settingModel.findOne({});
 
+    const modem = await modemModel.findOne({ imei: IMEI });
+
+    if (!modem) {
+      return res
+        .status(404)
+        .json({ message: "Modem not found", data: null, error: true });
+    }
+    const server = await serverModel.findById(modem.sourceServer);
+
+    const auth = {
+      username: server.username,
+      password: server.password,
+      baseURL: server.url,
+    };
+
+    const existingPort = await digitalProductModel.findOne({
+      serverId: server._id,
+    });
+
     const portData = {
       portID,
       IMEI,
@@ -332,25 +378,30 @@ const createPort = async (req, res) => {
       PROXY_VALID_BEFORE: req.body?.PROXY_VALID_BEFORE || null,
       bandlimin:
         req.body?.bandlimin ||
+        existingPort?.bandlimin ||
         existingProduct?.bandlimin ||
         setting.defaultSettings.downloadLimit ||
         0,
       bandlimout:
         req.body?.bandlimout ||
+        existingPort?.bandlimout ||
         existingProduct?.bandlimout ||
         setting.defaultSettings.uploadLimit ||
         0,
       QUOTA_TYPE:
         req.body?.QUOTA_TYPE ||
-        existingProduct?.QUOTA_TYPE ||
+        existingPort?.quotaType ||
+        existingProduct?.quotaType ||
         setting.defaultSettings.quotaType ||
         "daily",
       bw_quota:
         req.body?.bw_quota ||
+        existingPort?.bw_quota ||
         existingProduct?.bw_quota ||
         setting.defaultSettings.quota ||
         0,
-      OS: req.body?.OS || existingProduct?.OS || "",
+      OS:
+        req.body?.OS || (req.body?.OS === "" ? "" : existingProduct?.OS || ""),
       white_list: req.body?.white_list || [],
     };
 
@@ -363,30 +414,13 @@ const createPort = async (req, res) => {
       portData.proxy_password &&
       portData.socks_port
     ) {
-      return res.status(400).json(
-        {
-          message:
-            "portID, IMEI, portName, http_port, socks_port, proxy_login, proxy_password, is required",
-          data: null,
-          error: true,
-        },
-      );
+      return res.status(400).json({
+        message:
+          "portID, IMEI, portName, http_port, socks_port, proxy_login, proxy_password, is required",
+        data: null,
+        error: true,
+      });
     }
-
-    const modem = await modemModel.findOne({ imei: portData.IMEI });
-
-    if (!modem) {
-      return res.status(404).json(
-        { message: "Modem not found", data: null, error: true }
-      );
-    }
-    const server = await serverModel.findById(modem.sourceServer);
-
-    const auth = {
-      username: server.username,
-      password: server.password,
-      baseURL: server.url,
-    };
 
     // Step 1: Store the port data
     const storeResult = await ProxySDK.storePort(auth, portData);
@@ -394,13 +428,11 @@ const createPort = async (req, res) => {
     console.log(portData, auth, storeResult);
 
     if (storeResult.error) {
-      return res.status(500).json(
-        {
-          message: storeResult.message || "Failed to store port",
-          data: null,
-          error: storeResult.error,
-        },
-      );
+      return res.status(500).json({
+        message: storeResult.message || "Failed to store port",
+        data: null,
+        error: storeResult.error,
+      });
     }
 
     // Step 2: Apply settings to the port
@@ -432,23 +464,37 @@ const createPort = async (req, res) => {
           portData?.PROXY_VALID_BEFORE ||
           existingProduct?.expirationDate ||
           null,
-        bandwidthlimin: portData?.bandlimin || existingProduct?.bandlimin || 0,
+        bandwidthlimin:
+          portData?.bandlimin ||
+          existingPort?.bandwidthlimin ||
+          existingProduct?.bandlimin ||
+          0,
         bandwidthlimout:
-          portData?.bandlimout || existingProduct?.bandlimout || 0,
+          portData?.bandlimout ||
+          existingPort?.bandwidthlimout ||
+          existingProduct?.bandlimout ||
+          0,
         quotaType:
-          portData?.QUOTA_TYPE || existingProduct?.QUOTA_TYPE || "daily",
-        bw_quota: portData?.bw_quota || existingProduct?.bw_quota || 0,
+          portData?.QUOTA_TYPE ||
+          existingPort?.QUOTA_TYPE ||
+          existingProduct?.QUOTA_TYPE ||
+          "daily",
+        bw_quota:
+          portData?.bw_quota ||
+          existingPort?.bw_quota ||
+          existingProduct?.bw_quota ||
+          0,
         ipWhitelist: portData?.white_list || existingProduct?.ipWhitelist || [],
-        OS: portData?.OS || existingProduct?.OS || "",
+        OS:
+          portData?.OS ||
+          (portData?.OS === "" ? "" : existingProduct?.OS || ""),
         isListed:
           req.body?.isListed === "off"
             ? false
             : req.body?.isListed === "on"
-              ? true
-              : existingProduct?.isListed,
+            ? true
+            : existingProduct?.isListed,
       };
-
-      console.log("this is digitalProductData :", digitalProductData);
 
       if (existingProduct) {
         // Update existing digital product
@@ -513,15 +559,13 @@ const createPort = async (req, res) => {
     });
   } catch (error) {
     console.error("Error creating/updating port:", error);
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      },
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
   }
-}
+};
 
 const deletePort = async (req, res) => {
   try {
@@ -550,13 +594,11 @@ const deletePort = async (req, res) => {
     const purgeResult = await ProxySDK.purgePort(auth, portID);
 
     if (purgeResult.error) {
-      return res.status(500).json(
-        {
-          message: purgeResult.message || "Failed to purge port",
-          data: null,
-          error: purgeResult.error,
-        },
-      );
+      return res.status(500).json({
+        message: purgeResult.message || "Failed to purge port",
+        data: null,
+        error: purgeResult.error,
+      });
     }
 
     // Remove the port from the modem in the database
@@ -581,20 +623,18 @@ const deletePort = async (req, res) => {
     });
   } catch (error) {
     console.error("Error deleting port:", error);
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      },
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
   }
-}
+};
 
 const resetIP = async (req, res) => {
   try {
     // Parse request body
-    const imei = req.body.imei;
+    const { imei } = req.body;
 
     // Validate request parameters
     if (!imei) {
@@ -604,8 +644,11 @@ const resetIP = async (req, res) => {
     const modem = await modemModel.findOne({ imei: imei });
 
     if (!modem) {
-      return res.status(404).json({ error: "Modem not found", data: null, error: true });
+      return res
+        .status(404)
+        .json({ error: "Modem not found", data: null, error: true });
     }
+    console.log(imei);
 
     const server = await serverModel.findOne({ _id: modem.sourceServer });
 
@@ -620,12 +663,13 @@ const resetIP = async (req, res) => {
 
     // Call the resetIP function
     const result = await ProxySDK.resetIP(auth, imei);
+    console.log(result);
 
     // Handle the response
     if (result.error) {
-      return res.status(500).json(
-        { message: result.message, data: null, error: result.error },
-      );
+      return res
+        .status(500)
+        .json({ message: result.message, data: null, error: result.error });
     }
 
     console.log(result);
@@ -637,20 +681,22 @@ const resetIP = async (req, res) => {
     });
   } catch (error) {
     console.error("Error in reset IP route:", error);
-    return res.status(500).json(
-      { message: "Failed to reset IP", data: null, error: error.message },
-    );
+    return res.status(500).json({
+      message: "Failed to reset IP",
+      data: null,
+      error: error.message,
+    });
   }
-}
+};
 
 const assignPorts = async (req, res) => {
   try {
     const { portID, userId, assign = true, duration } = req.body;
 
     if (!portID) {
-      return res.status(400).json(
-        { message: "Port ID is required", data: null, error: true },
-      );
+      return res
+        .status(400)
+        .json({ message: "Port ID is required", data: null, error: true });
     }
 
     // Find the digital product (port)
@@ -659,9 +705,9 @@ const assignPorts = async (req, res) => {
     });
 
     if (!port) {
-      return res.status(404).json(
-        { message: "Port not found", data: null, error: true },
-      );
+      return res
+        .status(404)
+        .json({ message: "Port not found", data: null, error: true });
     }
 
     // If assign is true, assign the port to the user
@@ -669,20 +715,18 @@ const assignPorts = async (req, res) => {
       // Check if user exists
       const user = await userModel.findById(userId);
       if (!user) {
-        return res.status(404).json(
-          { message: "User not found", data: null, error: true },
-        );
+        return res
+          .status(404)
+          .json({ message: "User not found", data: null, error: true });
       }
 
       // Check if the port is already assigned to another user
       if (port.userId && port.userId.toString() !== userId) {
-        return res.status(400).json(
-          {
-            message: "Port is already assigned to another user",
-            data: null,
-            error: true,
-          },
-        );
+        return res.status(400).json({
+          message: "Port is already assigned to another user",
+          data: null,
+          error: true,
+        });
       }
 
       // Assign port to user
@@ -792,15 +836,13 @@ const assignPorts = async (req, res) => {
     }
   } catch (error) {
     console.error("Error assigning/unassigning port:", error);
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      },
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
   }
-}
+};
 
 const getAssignPorts = async (req, res) => {
   try {
@@ -813,9 +855,9 @@ const getAssignPorts = async (req, res) => {
       });
 
       if (!port) {
-        return res.status(404).json(
-          { message: "Port not found", data: null, error: true },
-        );
+        return res
+          .status(404)
+          .json({ message: "Port not found", data: null, error: true });
       }
 
       // If port is assigned to a user, return user details
@@ -827,10 +869,10 @@ const getAssignPorts = async (req, res) => {
             port,
             assignedTo: user
               ? {
-                _id: user._id,
-                fullName: user.fullName,
-                email: user.email,
-              }
+                  _id: user._id,
+                  fullName: user.fullName,
+                  email: user.email,
+                }
               : null,
           },
           error: false,
@@ -847,9 +889,9 @@ const getAssignPorts = async (req, res) => {
     else if (userId) {
       const user = await userModel.findById(userId);
       if (!user) {
-        return res.status(404).json(
-          { message: "User not found", data: null, error: true },
-        );
+        return res
+          .status(404)
+          .json({ message: "User not found", data: null, error: true });
       }
 
       // Get all ports assigned to this user
@@ -888,15 +930,13 @@ const getAssignPorts = async (req, res) => {
     }
   } catch (error) {
     console.error("Error retrieving assignment information:", error);
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      },
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
   }
-}
+};
 
 const archievePort = async (req, res) => {
   try {
@@ -904,17 +944,17 @@ const archievePort = async (req, res) => {
     const { portID, archieved } = body;
 
     if (!portID) {
-      return res.status(400).json(
-        { message: "Port ID is required", data: null, error: true },
-      );
+      return res
+        .status(400)
+        .json({ message: "Port ID is required", data: null, error: true });
     }
 
     const port = await digitalProductModel.findById(portID);
 
     if (!port) {
-      return res.status(404).json(
-        { message: "Port not found", data: null, error: true },
-      );
+      return res
+        .status(404)
+        .json({ message: "Port not found", data: null, error: true });
     }
 
     port.isArchived = archieved;
@@ -927,15 +967,13 @@ const archievePort = async (req, res) => {
     });
   } catch (error) {
     console.error("Error archiving port:", error);
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      },
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
   }
-}
+};
 
 module.exports = {
   createPort,

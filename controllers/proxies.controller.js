@@ -1,12 +1,12 @@
 const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
-const Product = require('../models/product.model.js');
-const DigitalProduct = require('../models/digital.product.model.js');
-const User = require('../models/user.model.js');
-const Transfer = require('../models/transfer.model.js');
-const Transaction = require('../models/transaction.model.js');
-const Server = require('../models/server.model.js');
-const Modem = require('../models/modem.model.js');
+const Product = require("../models/product.model.js");
+const DigitalProduct = require("../models/digital.product.model.js");
+const User = require("../models/user.model.js");
+const Transfer = require("../models/transfer.model.js");
+const Transaction = require("../models/transaction.model.js");
+const Server = require("../models/server.model.js");
+const Modem = require("../models/modem.model.js");
 const ProxySDK = require("../proxy-sdk");
 
 const {
@@ -19,24 +19,54 @@ const extendSubscription = async (req, res) => {
   try {
     const user = req.user;
     if (!user) {
-      return res.status(404).json({ message: "User not found", data: null, error: true });
+      return res
+        .status(404)
+        .json({ message: "User not found", data: null, error: true });
     }
 
     const { productId, duration, quantity } = req.body;
 
     if (!productId || !mongoose.Types.ObjectId.isValid(productId)) {
-      return res.status(400).json({ message: "Invalid product ID", data: null, error: true });
+      return res
+        .status(400)
+        .json({ message: "Invalid product ID", data: null, error: true });
     }
 
     if (!duration) {
-      return res.status(400).json({ message: "Duration is required", data: null, error: true });
+      return res
+        .status(400)
+        .json({ message: "Duration is required", data: null, error: true });
     }
 
-    const digitalProduct = await DigitalProduct.findOne({ _id: productId, userId: user._id });
-    const product = await Product.findOne({ assignedServers: { $in: [digitalProduct.serverId] } });
+    const digitalProduct = await DigitalProduct.findOne({
+      _id: productId,
+      userId: user._id,
+    });
+    const product = await Product.findOne({
+      assignedServers: { $in: [digitalProduct.serverId] },
+    });
+    const server = await Server.findById(digitalProduct.serverId);
+    const auth = {
+      baseURL: server.baseURL,
+      username: server.username,
+      password: server.password,
+    };
+    const resetResponse = await ProxySDK.resetPortBandwidth(
+      auth,
+      digitalProduct.portID
+    );
+    if (resetResponse.error) {
+      return res.status(500).json({
+        message: "Failed to reset port bandwidth",
+        data: null,
+        error: true,
+      });
+    }
 
     if (!product) {
-      return res.status(404).json({ message: "Product not found", data: null, error: true });
+      return res
+        .status(404)
+        .json({ message: "Product not found", data: null, error: true });
     }
 
     const balance = await getUserBalance(user.nowPaymentAccountId);
@@ -44,25 +74,31 @@ const extendSubscription = async (req, res) => {
       (balance.data?.result?.balances?.["usdtbsc"]?.amount || 0) + user.balance;
 
     if (balanceAmount < product.pricing[duration] * quantity) {
-      return res.status(400).json({ message: "Insufficient balance", data: null, error: true });
+      return res
+        .status(400)
+        .json({ message: "Insufficient balance", data: null, error: true });
     }
 
     const tokenResponse = await getNowPaymentsToken();
     if (tokenResponse.error) {
-      return res.status(503).json({ message: "Payment service unavailable", data: null, error: true });
+      return res.status(503).json({
+        message: "Payment service unavailable",
+        data: null,
+        error: true,
+      });
     }
 
     // Update digital product subscription expiry
     digitalProduct.userId = user._id;
     digitalProduct.expiry = new Date(
       digitalProduct.expiry.getTime() +
-      (duration === "daily"
-        ? quantity * 24 * 60 * 60 * 1000
-        : duration === "weekly"
+        (duration === "daily"
+          ? quantity * 24 * 60 * 60 * 1000
+          : duration === "weekly"
           ? quantity * 7 * 24 * 60 * 60 * 1000
           : duration === "monthly"
-            ? quantity * 30 * 24 * 60 * 60 * 1000
-            : 0)
+          ? quantity * 30 * 24 * 60 * 60 * 1000
+          : 0)
     );
     await digitalProduct.save();
 
@@ -89,7 +125,8 @@ const extendSubscription = async (req, res) => {
       type: "extend",
       amount: product.pricing[duration],
       currency: "USD",
-      duration: duration === "daily" ? "day" : duration === "weekly" ? "week" : "month",
+      duration:
+        duration === "daily" ? "day" : duration === "weekly" ? "week" : "month",
       status: "success",
       assignedPort: assignedDigitalProduct._id,
       serverId: assignedDigitalProduct.serverId,
@@ -120,15 +157,14 @@ const extendSubscription = async (req, res) => {
 
 const purchaseDigitalProducts = async (req, res) => {
   try {
-
     const user = req.user;
 
     console.log(user);
 
     if (!user) {
-      return res.status(404).json(
-        { message: "User not found", data: null, error: true },
-      );
+      return res
+        .status(404)
+        .json({ message: "User not found", data: null, error: true });
     }
 
     // Get product ID from request body
@@ -136,24 +172,24 @@ const purchaseDigitalProducts = async (req, res) => {
     const { productId, duration, quantity } = body;
 
     if (!productId || !mongoose.Types.ObjectId.isValid(productId)) {
-      return res.status(400).json(
-        { message: "Invalid product ID", data: null, error: true },
-      );
+      return res
+        .status(400)
+        .json({ message: "Invalid product ID", data: null, error: true });
     }
 
     if (!duration) {
-      return res.status(400).json(
-        { message: "Duration is required", data: null, error: true },
-      );
+      return res
+        .status(400)
+        .json({ message: "Duration is required", data: null, error: true });
     }
 
     // Find product
     const product = await Product.findById(productId);
 
     if (!product) {
-      return res.status(404).json(
-        { message: "Product not found", data: null, error: true },
-      );
+      return res
+        .status(404)
+        .json({ message: "Product not found", data: null, error: true });
     }
 
     const balance = await getUserBalance(user.nowPaymentAccountId);
@@ -162,17 +198,19 @@ const purchaseDigitalProducts = async (req, res) => {
 
     // Check if user has enough balance
     if (balanceAmount < product.pricing[duration] * quantity) {
-      return res.status(400).json(
-        { message: "Insufficient balance", data: null, error: true },
-      );
+      return res
+        .status(400)
+        .json({ message: "Insufficient balance", data: null, error: true });
     }
 
     // Get NOW Payments token
     const tokenResponse = await getNowPaymentsToken();
     if (tokenResponse.error) {
-      return res.status(503).json(
-        { message: "Payment service unavailable", data: null, error: true },
-      );
+      return res.status(503).json({
+        message: "Payment service unavailable",
+        data: null,
+        error: true,
+      });
     }
 
     // Create transfer from user to system account
@@ -213,16 +251,33 @@ const purchaseDigitalProducts = async (req, res) => {
         isListed: true,
       });
       if (digitalProduct) {
+        const server = await Server.findById(serverId);
+        const auth = {
+          baseURL: server.baseURL,
+          username: server.username,
+          password: server.password,
+        };
+        const response = ProxySDK.resetPortBandwidth(
+          auth,
+          digitalProduct.portID
+        );
+        if (response.error) {
+          return res.status(500).json({
+            message: "Failed to reset port bandwidth",
+            data: null,
+            error: true,
+          });
+        }
         digitalProduct.userId = user._id;
         digitalProduct.expiry = new Date(
           new Date().getTime() +
-          (duration === "daily"
-            ? quantity * 24 * 60 * 60 * 1000
-            : duration === "weekly"
+            (duration === "daily"
+              ? quantity * 24 * 60 * 60 * 1000
+              : duration === "weekly"
               ? quantity * 7 * 24 * 60 * 60 * 1000
               : duration === "monthly"
-                ? quantity * 30 * 24 * 60 * 60 * 1000
-                : 0)
+              ? quantity * 30 * 24 * 60 * 60 * 1000
+              : 0)
         );
         await digitalProduct.save();
         assignedDigitalProduct = digitalProduct;
@@ -230,13 +285,11 @@ const purchaseDigitalProducts = async (req, res) => {
       }
     }
     if (!assignedDigitalProduct) {
-      return res.status(400).json(
-        {
-          message: "No available proxy for this product",
-          data: null,
-          error: true,
-        },
-      );
+      return res.status(400).json({
+        message: "No available proxy for this product",
+        data: null,
+        error: true,
+      });
     }
 
     console.log(assignedDigitalProduct);
@@ -296,17 +349,16 @@ const purchaseDigitalProducts = async (req, res) => {
 
     return res.status(status).json({ message, data: null, error: true });
   }
-}
+};
 
 const rotationTimer = async (req, res) => {
   try {
-
     const user = req.user;
 
     if (!user) {
-      return res.status(404).json(
-        { message: "User not found", data: null, error: true }
-      );
+      return res
+        .status(404)
+        .json({ message: "User not found", data: null, error: true });
     }
     const { id, IMEI, name, rotationTime } = req.body;
     console.log("\nRotation Time:", id, IMEI, name, rotationTime);
@@ -314,9 +366,9 @@ const rotationTimer = async (req, res) => {
     const modem = await Modem.findOne({ imei: IMEI });
 
     if (!modem) {
-      return res.status(404).json(
-        { message: "Modem not found", data: null, error: true }
-      );
+      return res
+        .status(404)
+        .json({ message: "Modem not found", data: null, error: true });
     }
 
     const server = await Server.findById(modem.sourceServer);
@@ -327,7 +379,12 @@ const rotationTimer = async (req, res) => {
       password: server.password,
     };
 
-    const setRotationTime = await ProxySDK.setRotationTime(auth, IMEI, name, rotationTime);
+    const setRotationTime = await ProxySDK.setRotationTime(
+      auth,
+      IMEI,
+      name,
+      rotationTime
+    );
     console.log("\nSet Rotation Time:", setRotationTime);
 
     const applyModem = await ProxySDK.applyModemSettings(auth, IMEI);
@@ -345,28 +402,28 @@ const rotationTimer = async (req, res) => {
     });
   } catch (error) {
     console.error("Error fetching products:", error);
-    return res.status(500).json(
-      { message: "Failed to fetch products", data: null, error: true }
-    );
+    return res
+      .status(500)
+      .json({ message: "Failed to fetch products", data: null, error: true });
   }
-}
+};
 
 const transferStatus = async (req, res) => {
   try {
     const user = req.user;
 
     if (!user) {
-      return res.status(404).json(
-        { message: "User not found", data: null, error: true }
-      );
+      return res
+        .status(404)
+        .json({ message: "User not found", data: null, error: true });
     }
 
     const transfer = await Transfer.findById(user.transferId);
 
     if (!transfer) {
-      return res.status(404).json(
-        { message: "Transfer not found", data: null, error: true }
-      );
+      return res
+        .status(404)
+        .json({ message: "Transfer not found", data: null, error: true });
     }
 
     const transferId = transfer.result?.id;
@@ -375,9 +432,11 @@ const transferStatus = async (req, res) => {
     // Get NOW Payments token
     const token = await getNowPaymentsToken();
     if (token.error) {
-      return res.status(503).json(
-        { message: "Payment service unavailable", data: null, error: true }
-      );
+      return res.status(503).json({
+        message: "Payment service unavailable",
+        data: null,
+        error: true,
+      });
     }
 
     // Check transfer status from NOW Payments
@@ -413,29 +472,30 @@ const transferStatus = async (req, res) => {
 
     return res.status(status).json({ message, data: null, error: true });
   }
-}
+};
 
 const getDigitalProducts = async (req, res) => {
   try {
     const user = req.user;
 
     if (!user) {
-      return res.status(404).json(
-        { message: "User not found", data: null, error: true }
-      );
+      return res
+        .status(404)
+        .json({ message: "User not found", data: null, error: true });
     }
 
-    const userProducts = await DigitalProduct
-      .find({
-        _id: { $in: user.digitalProducts },
-      })
+    const userProducts = await DigitalProduct.find({
+      _id: { $in: user.digitalProducts },
+    })
       .populate("modemId")
       .populate("serverId")
       .populate("productId")
       .sort({ createdAt: -1 });
 
-    const allProducts = await DigitalProduct
-      .find({ userId: null, isListed: true })
+    const allProducts = await DigitalProduct.find({
+      userId: null,
+      isListed: true,
+    })
       .populate("modemId")
       .populate("serverId");
 
@@ -455,11 +515,11 @@ const getDigitalProducts = async (req, res) => {
 
     return res.status(status).json({ message, data: null, error: true });
   }
-}
+};
 module.exports = {
   extendSubscription,
   purchaseDigitalProducts,
   rotationTimer,
   transferStatus,
-  getDigitalProducts
-}
+  getDigitalProducts,
+};

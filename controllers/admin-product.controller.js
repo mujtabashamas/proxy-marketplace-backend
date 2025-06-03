@@ -1,9 +1,11 @@
-
 const userModel = require("../models/user.model");
 const transferModel = require("../models/transfer.model");
 const paymentModel = require("../models/payment.model");
 const transactionModel = require("../models/transaction.model");
-const { getNowPaymentsToken, getUserBalance } = require("../service/nowpayment.service");
+const {
+  getNowPaymentsToken,
+  getUserBalance,
+} = require("../service/nowpayment.service");
 const digitalProductModel = require("../models/digital.product.model");
 const modemModel = require("../models/modem.model");
 const serverModel = require("../models/server.model");
@@ -20,9 +22,11 @@ const getDigitalProducts = async (req, res) => {
     if (productId) {
       const product = await digitalProductModel.findById(productId);
       if (!product) {
-        return res.status(404).json(
-          { message: "Digital product not found", data: null, error: true }
-        );
+        return res.status(404).json({
+          message: "Digital product not found",
+          data: null,
+          error: true,
+        });
       }
 
       return res.status(200).json({
@@ -45,15 +49,13 @@ const getDigitalProducts = async (req, res) => {
     });
   } catch (error) {
     console.error("Error in digital product handler:", error);
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      },
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
   }
-}
+};
 
 const createDigitalProducts = async (req, res) => {
   try {
@@ -72,7 +74,7 @@ const createDigitalProducts = async (req, res) => {
       "proxyType",
       "price",
       "expirationDate",
-      "portUID"
+      "portUID",
     ];
 
     const missingFields = requiredFields.filter(
@@ -92,14 +94,12 @@ const createDigitalProducts = async (req, res) => {
 
     // Validate proxyType enum
     if (!["mobile", "residential", "datacenter"].includes(body.proxyType)) {
-      return res.status(400).json(
-        {
-          message:
-            "Invalid proxyType. Must be one of: mobile, residential, datacenter",
-          data: null,
-          error: true,
-        },
-      );
+      return res.status(400).json({
+        message:
+          "Invalid proxyType. Must be one of: mobile, residential, datacenter",
+        data: null,
+        error: true,
+      });
     }
 
     // Set default values for fields that weren't provided
@@ -114,35 +114,33 @@ const createDigitalProducts = async (req, res) => {
     const newProduct = new digitalProductModel(newProductData);
     await newProduct.save();
 
-    return res.status(201).json(
-      {
-        message: "Digital product created successfully",
-        data: newProduct,
-        error: false,
-      },
-    );
+    return res.status(201).json({
+      message: "Digital product created successfully",
+      data: newProduct,
+      error: false,
+    });
   } catch (error) {
     console.error("Error in digital product handler:", error);
 
     // Generic server error
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      },
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
   }
-}
+};
 
 const updateDigitalProducts = async (req, res) => {
   try {
     const { id, ...updates } = req.body;
 
     if (!id) {
-      return res.status(400).json(
-        { message: "Product ID is required for update", data: null, error: true }
-      );
+      return res.status(400).json({
+        message: "Product ID is required for update",
+        data: null,
+        error: true,
+      });
     }
 
     // Don't allow updating archived status here (use dedicated endpoint)
@@ -153,14 +151,12 @@ const updateDigitalProducts = async (req, res) => {
       updates.proxyType &&
       !["mobile", "residential", "datacenter"].includes(updates.proxyType)
     ) {
-      return res.status(400).json(
-        {
-          message:
-            "Invalid proxyType. Must be one of: mobile, residential, datacenter",
-          data: null,
-          error: true,
-        },
-      );
+      return res.status(400).json({
+        message:
+          "Invalid proxyType. Must be one of: mobile, residential, datacenter",
+        data: null,
+        error: true,
+      });
     }
 
     // Validate status if it's being updated
@@ -168,13 +164,11 @@ const updateDigitalProducts = async (req, res) => {
       updates.status &&
       !["active", "expired", "suspended"].includes(updates.status)
     ) {
-      return res.status(400).json(
-        {
-          message: "Invalid status. Must be one of: active, expired, suspended",
-          data: null,
-          error: true,
-        },
-      );
+      return res.status(400).json({
+        message: "Invalid status. Must be one of: active, expired, suspended",
+        data: null,
+        error: true,
+      });
     }
 
     const updatedProduct = await digitalProductModel.findByIdAndUpdate(
@@ -184,9 +178,11 @@ const updateDigitalProducts = async (req, res) => {
     );
 
     if (!updatedProduct) {
-      return res.status(404).json(
-        { message: "Digital product not found", data: null, error: true }
-      );
+      return res.status(404).json({
+        message: "Digital product not found",
+        data: null,
+        error: true,
+      });
     }
 
     return res.status(200).json({
@@ -198,28 +194,24 @@ const updateDigitalProducts = async (req, res) => {
     console.error("Error in digital product handler:", error);
 
     // Generic server error
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      },
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
   }
-}
+};
 
 const archiveDigitalProducts = async (req, res) => {
   try {
     const { id } = req.body;
 
     if (!id) {
-      return res.status(400).json(
-        {
-          message: "Product ID is required for archiving",
-          data: null,
-          error: true,
-        }
-      );
+      return res.status(400).json({
+        message: "Product ID is required for archiving",
+        data: null,
+        error: true,
+      });
     }
 
     // Dedicated endpoint to set archived to true
@@ -230,9 +222,11 @@ const archiveDigitalProducts = async (req, res) => {
     );
 
     if (!archivedProduct) {
-      return res.status(404).json(
-        { message: "Digital product not found", data: null, error: true }
-      );
+      return res.status(404).json({
+        message: "Digital product not found",
+        data: null,
+        error: true,
+      });
     }
 
     return res.status(200).json({
@@ -244,15 +238,13 @@ const archiveDigitalProducts = async (req, res) => {
     console.error("Error in digital product handler:", error);
 
     // Generic server error
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      },
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
   }
-}
+};
 
 const getProducts = async (req, res) => {
   try {
@@ -261,14 +253,21 @@ const getProducts = async (req, res) => {
     let availablePorts = 0;
     let totalPorts = 0;
 
-    const assignedServers = products.map(async (product) => {
-      await product.assignedServers.map(async (serverId) => {
+    const assignedServers = products?.map(async (product) => {
+      product.assignedServers?.map(async (serverId) => {
         const server = await serverModel
           .findById(serverId)
           .populate("digitalProducts");
         availablePorts += server?.digitalProducts?.filter(
-          (product) => product.isListed && product.userId === null
+          (product) =>
+            product.isListed && product.userId === null && !product.isArchived
         ).length;
+        // product.availablePortsId = server?.digitalProducts
+        //   .filter(
+        //     (product) =>
+        //       product.isListed && product.userId === null && !product.isArchived
+        //   )
+        //   .map((product) => product._id);
         totalPorts += server?.digitalProducts?.length;
         product.availablePorts = availablePorts;
         product.totalPorts = totalPorts;
@@ -287,11 +286,11 @@ const getProducts = async (req, res) => {
     });
   } catch (error) {
     console.error("Error fetching products:", error);
-    return res.status(500).json(
-      { data: null, error: true, message: "Internal Server Error" },
-    );
+    return res
+      .status(500)
+      .json({ data: null, error: true, message: "Internal Server Error" });
   }
-}
+};
 
 const createProduct = async (req, res) => {
   try {
@@ -306,7 +305,8 @@ const createProduct = async (req, res) => {
         .populate("digitalProducts");
 
       availablePorts += server?.digitalProducts?.filter(
-        (product) => product.isListed && product.userId === null
+        (product) =>
+          product.isListed && product.userId === null && !product.isArchived
       ).length;
       totalPorts += server?.digitalProducts?.length;
     });
@@ -328,6 +328,12 @@ const createProduct = async (req, res) => {
         const digitalProducts = await digitalProductModel.find({
           serverId: serverId,
         });
+        product.availablePortsId.push(
+          ...digitalProducts
+            .filter((dp) => dp.isListed && dp.userId === null && !dp.isArchived)
+            .map((dp) => dp._id)
+        );
+        await product.save();
         digitalProducts.forEach(async (digitalProduct) => {
           digitalProduct.prices = body.prices;
           digitalProduct.productId = product._id;
@@ -336,30 +342,28 @@ const createProduct = async (req, res) => {
       })
     );
 
-    return res.status(201).json(
-      {
-        message: "Product created successfully",
-        data: product,
-        error: false,
-      }
-    );
+    return res.status(201).json({
+      message: "Product created successfully",
+      data: product,
+      error: false,
+    });
   } catch (error) {
     console.error("Error creating product:", error);
-    return res.status(500).json(
-      { data: null, error: true, message: "Internal Server Error" },
-    );
+    return res
+      .status(500)
+      .json({ data: null, error: true, message: "Internal Server Error" });
   }
-}
+};
 
 const getSingleProduct = async (req, res) => {
   try {
     const { id } = req.params;
-    const product = await productModel.findById(id);
+    const product = await productModel.findById(id).populate("assignedServers");
 
     if (!product) {
-      return res.status(404).json(
-        { data: null, error: true, message: "Product not found" },
-      );
+      return res
+        .status(404)
+        .json({ data: null, error: true, message: "Product not found" });
     }
 
     return res.json({
@@ -369,20 +373,30 @@ const getSingleProduct = async (req, res) => {
     });
   } catch (error) {
     console.error("Error fetching product:", error);
-    return res.status(500).json(
-      { data: null, error: true, message: "Internal Server Error" },
-    );
+    return res
+      .status(500)
+      .json({ data: null, error: true, message: "Internal Server Error" });
   }
-}
+};
 
 const updateProduct = async (request, res) => {
   try {
+    console.log("this is the request :", request.body);
     const body = request.body;
 
     const { id } = request.params;
 
     let availablePorts = 0;
     let totalPorts = 0;
+
+    const currentProduct = await productModel.findById(id);
+    currentProduct.assignedServers.forEach(async (serverId) => {
+      const server = await serverModel.findById(serverId);
+      server.productId = null;
+      await server.save();
+    });
+    currentProduct.assignedServers = [];
+    await currentProduct.save();
 
     const assignedServers = body.assignedServers.map(async (serverId) => {
       const server = await serverModel
@@ -399,14 +413,20 @@ const updateProduct = async (request, res) => {
         await digitalProduct.save();
       }
       availablePorts += server.digitalProducts.filter(
-        (product) => product.isListed && product.userId === null
+        (product) =>
+          product.isListed && product.userId === null && !product.isArchived
       ).length;
       totalPorts += server.digitalProducts.length;
+      product.availablePortsId = server.digitalProducts
+        .filter(
+          (product) =>
+            product.isListed && product.userId === null && !product.isArchived
+        )
+        .map((product) => product._id);
       await server.save();
     });
 
     await Promise.all(assignedServers);
-    console.log("this is the body :", body);
 
     const product = await productModel.findById(id);
 
@@ -422,22 +442,23 @@ const updateProduct = async (request, res) => {
       product.updatedAt = new Date();
       await product.save();
     } else {
-      return res.status(404).json(
-        { data: null, error: true, message: "Error updating product" },
-      );
+      return res
+        .status(404)
+        .json({ data: null, error: true, message: "Error updating product" });
     }
 
     return res.json({
+      message: "Product updated successfully",
       data: product,
       error: false,
     });
   } catch (error) {
     console.error("Error updating product:", error);
-    return res.status(500).json(
-      { data: null, error: true, message: "Internal Server Error" },
-    );
+    return res
+      .status(500)
+      .json({ data: null, error: true, message: "Internal Server Error" });
   }
-}
+};
 
 const deleteProduct = async (request, res) => {
   try {
@@ -446,9 +467,9 @@ const deleteProduct = async (request, res) => {
     const product = await productModel.findByIdAndDelete(id);
 
     if (!product) {
-      return res.status(404).json(
-        { data: null, error: true, message: "Product not found" },
-      );
+      return res
+        .status(404)
+        .json({ data: null, error: true, message: "Product not found" });
     }
 
     return res.json({
@@ -458,11 +479,11 @@ const deleteProduct = async (request, res) => {
     });
   } catch (error) {
     console.error("Error deleting product:", error);
-    return res.status(500).json(
-      { data: null, error: true, message: "Internal Server Error" },
-    );
+    return res
+      .status(500)
+      .json({ data: null, error: true, message: "Internal Server Error" });
   }
-}
+};
 
 module.exports = {
   getDigitalProducts,

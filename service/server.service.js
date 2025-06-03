@@ -180,7 +180,10 @@ async function syncServerAll(server) {
         const nick = modem?.modem_details?.NICK;
         const modemState = modem?.STATE;
         if (!imei && modemState !== "added") {
-          console.warn(`[syncServerAll] Skipping modem with missing IMEI or not added:`, modem);
+          console.warn(
+            `[syncServerAll] Skipping modem with missing IMEI or not added:`,
+            modem
+          );
           // await serverModel.findByIdAndUpdate(server._id, {
           //   $set: { status: "Failed", failedReason: "Missing IMEI" },
           // });
@@ -207,6 +210,8 @@ async function syncServerAll(server) {
           await modemModel.findByIdAndUpdate(modemDoc._id, { $set: modemData });
         } else {
           modemDoc = await modemModel.create(modemData);
+          modemDoc.isArchived = true;
+          await modemDoc.save();
         }
 
         if (!server.modems.includes(modemDoc._id)) {
@@ -218,10 +223,14 @@ async function syncServerAll(server) {
         // Immediately fetch and save ports for this modem
         const modemPorts = portsByImei[imei] || [];
         if (modemPorts.length > 0) {
-          console.log(`[syncServerAll] Found ${modemPorts.length} ports for modem: ${imei}`);
+          console.log(
+            `[syncServerAll] Found ${modemPorts.length} ports for modem: ${imei}`
+          );
           for (const port of modemPorts) {
             try {
-              console.log(`[syncServerAll] Processing modem ${imei} port: ${port.portID}`);
+              console.log(
+                `[syncServerAll] Processing modem ${imei} port: ${port.portID}`
+              );
 
               const domain = port.http_creds.split(":")[1].replace("//", "");
 
@@ -251,7 +260,10 @@ async function syncServerAll(server) {
               });
 
               if (existingProduct?.isArchived) {
-                console.warn(`[syncServerAll] Skipping archived product:`, existingProduct);
+                console.warn(
+                  `[syncServerAll] Skipping archived product:`,
+                  existingProduct
+                );
                 continue;
               }
 
@@ -283,14 +295,17 @@ async function syncServerAll(server) {
 
               let portProduct;
               if (existingProduct) {
-                await digitalProductModel.findByIdAndUpdate(existingProduct._id, {
-                  $set: {
-                    ...portDetails,
-                    modemId: modemDoc._id,
-                    serverId: server._id,
-                    lastUpdated: new Date(),
-                  },
-                });
+                await digitalProductModel.findByIdAndUpdate(
+                  existingProduct._id,
+                  {
+                    $set: {
+                      ...portDetails,
+                      modemId: modemDoc._id,
+                      serverId: server._id,
+                      lastUpdated: new Date(),
+                    },
+                  }
+                );
                 portProduct = existingProduct;
               } else {
                 const createdProduct = await digitalProductModel.create({
@@ -300,6 +315,7 @@ async function syncServerAll(server) {
                     .slice(0, 5)} `,
                   modemId: modemDoc._id,
                   serverId: server._id,
+                  isArchived: true,
                   lastUpdated: new Date(),
                 });
                 portProduct = createdProduct;
@@ -315,10 +331,12 @@ async function syncServerAll(server) {
                   $addToSet: { digitalProducts: portProduct._id },
                 });
               }
-
             } catch (error) {
               // Ignore errors for ports
-              console.error(`[syncServerAll] Error processing port for modem ${modem.imei}: `, error);
+              console.error(
+                `[syncServerAll] Error processing port for modem ${modem.imei}: `,
+                error
+              );
             }
           }
 
@@ -340,7 +358,10 @@ async function syncServerAll(server) {
         }
       } catch (error) {
         // Ignore errors for modems
-        console.error(`[syncServerAll] Error processing modem ${modem.imei}: `, error);
+        console.error(
+          `[syncServerAll] Error processing modem ${modem.imei}: `,
+          error
+        );
         return false;
       }
     }
@@ -437,7 +458,10 @@ async function syncServerCron(server) {
         const imei = modem?.modem_details?.IMEI;
         const nick = modem?.modem_details?.NICK;
         if (!imei || modem.STATE !== "added") {
-          console.warn(`[syncServerAll] Skipping modem with missing IMEI:`, modem);
+          console.warn(
+            `[syncServerAll] Skipping modem with missing IMEI:`,
+            modem
+          );
           // await serverModel.findByIdAndUpdate(server._id, {
           //   $set: { status: "Failed", failedReason: "Missing IMEI" },
           // });
@@ -475,10 +499,14 @@ async function syncServerCron(server) {
         // Immediately fetch and save ports for this modem
         const modemPorts = portsByImei[imei] || [];
         if (modemPorts.length > 0) {
-          console.log(`[syncServerAll] Found ${modemPorts.length} ports for modem: ${imei}`);
+          console.log(
+            `[syncServerAll] Found ${modemPorts.length} ports for modem: ${imei}`
+          );
           for (const port of modemPorts) {
             try {
-              console.log(`[syncServerAll] Processing modem ${imei} port: ${port.portID}`);
+              console.log(
+                `[syncServerAll] Processing modem ${imei} port: ${port.portID}`
+              );
 
               const domain = port.http_creds.split(":")[1].replace("//", "");
 
@@ -508,7 +536,10 @@ async function syncServerCron(server) {
               });
 
               if (existingProduct?.isArchived) {
-                console.warn(`[syncServerAll] Skipping archived product:`, existingProduct);
+                console.warn(
+                  `[syncServerAll] Skipping archived product:`,
+                  existingProduct
+                );
                 continue;
               }
 
@@ -539,14 +570,17 @@ async function syncServerCron(server) {
               // }
               let portProduct;
               if (existingProduct) {
-                await digitalProductModel.findByIdAndUpdate(existingProduct._id, {
-                  $set: {
-                    ...portDetails,
-                    modemId: modemDoc._id,
-                    serverId: server._id,
-                    lastUpdated: new Date(),
-                  },
-                });
+                await digitalProductModel.findByIdAndUpdate(
+                  existingProduct._id,
+                  {
+                    $set: {
+                      ...portDetails,
+                      modemId: modemDoc._id,
+                      serverId: server._id,
+                      lastUpdated: new Date(),
+                    },
+                  }
+                );
                 portProduct = existingProduct;
               } else {
                 const createdProduct = await digitalProductModel.create({
@@ -574,7 +608,10 @@ async function syncServerCron(server) {
               }
             } catch (error) {
               // Ignore errors for ports
-              console.error(`[syncServerAll] Error processing port for modem ${modem.imei}: `, error);
+              console.error(
+                `[syncServerAll] Error processing port for modem ${modem.imei}: `,
+                error
+              );
             }
           }
 
@@ -596,7 +633,10 @@ async function syncServerCron(server) {
         }
       } catch (error) {
         // Ignore errors for modems
-        console.error(`[syncServerAll] Error processing modem ${modem.imei}: `, error);
+        console.error(
+          `[syncServerAll] Error processing modem ${modem.imei}: `,
+          error
+        );
         return false;
       }
     }
@@ -617,5 +657,5 @@ module.exports = {
   syncPortsForModem,
   syncServerAll,
   syncServerCron,
-  testServerConnection
+  testServerConnection,
 };

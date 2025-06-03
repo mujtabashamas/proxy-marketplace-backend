@@ -2,7 +2,10 @@ const userModel = require("../models/user.model");
 const transferModel = require("../models/transfer.model");
 const paymentModel = require("../models/payment.model");
 const transactionModel = require("../models/transaction.model");
-const { getNowPaymentsToken, getUserBalance } = require("../service/nowpayment.service");
+const {
+  getNowPaymentsToken,
+  getUserBalance,
+} = require("../service/nowpayment.service");
 const digitalProductModel = require("../models/digital.product.model");
 const modemModel = require("../models/modem.model");
 const serverModel = require("../models/server.model");
@@ -42,9 +45,11 @@ const getModem = async (req, res) => {
       .populate("sourceServer");
 
     if (!modems || modems.length === 0) {
-      return res.status(200).json(
-        { message: "No modems found", data: { modem: [] }, error: false }
-      );
+      return res.status(200).json({
+        message: "No modems found",
+        data: { modem: [] },
+        error: false,
+      });
     }
 
     return res.status(200).json({
@@ -56,35 +61,32 @@ const getModem = async (req, res) => {
     });
   } catch (error) {
     console.error("Error fetching modems:", error);
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      },
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
   }
-}
+};
 
 // Handle DELETE request to delete a modem and its associated ports
 const deleteModem = async (req, res) => {
   try {
-
     // Get modem ID from URL
     const { modemId } = req.query;
 
     if (!modemId) {
-      return res.status(400).json(
-        { message: "Modem ID is required", data: null, error: true }
-      );
+      return res
+        .status(400)
+        .json({ message: "Modem ID is required", data: null, error: true });
     }
 
     // Find the modem first to get its associated server
     const modem = await modemModel.findById(modemId);
     if (!modem) {
-      return res.status(404).json(
-        { message: "Modem not found", data: null, error: true }
-      );
+      return res
+        .status(404)
+        .json({ message: "Modem not found", data: null, error: true });
     }
 
     // Delete associated digital products (ports)
@@ -126,33 +128,32 @@ const deleteModem = async (req, res) => {
     });
   } catch (error) {
     console.error("Error deleting modem:", error);
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      },
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
   }
-}
+};
 
 const resetByUsb = async (req, res) => {
   try {
-
     // Get the IMEI from the request body
     const imei = req.body.imei;
     if (!imei) {
-      return res.status(400).json(
-        { message: "IMEI is required", data: null, error: true },
-        { status: 400 }
-      );
+      return res
+        .status(400)
+        .json(
+          { message: "IMEI is required", data: null, error: true },
+          { status: 400 }
+        );
     }
 
     const modem = await modemModel.findOne({ imei });
     if (!modem) {
-      return res.status(404).json(
-        { message: "Modem not found", data: null, error: true }
-      );
+      return res
+        .status(404)
+        .json({ message: "Modem not found", data: null, error: true });
     }
 
     const serverConfig = await serverModel.findOne({
@@ -160,9 +161,9 @@ const resetByUsb = async (req, res) => {
     });
 
     if (!serverConfig) {
-      return res.status(404).json(
-        { message: "Server not found", data: null, error: true }
-      );
+      return res
+        .status(404)
+        .json({ message: "Server not found", data: null, error: true });
     }
     // Call the SDK function to reset the modem
     const result = await ProxySDK.resetModemByUsb(
@@ -175,9 +176,9 @@ const resetByUsb = async (req, res) => {
     );
 
     if (result.error) {
-      return res.status(500).json(
-        { message: result.message, data: null, error: true }
-      );
+      return res
+        .status(500)
+        .json({ message: result.message, data: null, error: true });
     }
 
     return res.status(200).json({
@@ -187,11 +188,13 @@ const resetByUsb = async (req, res) => {
     });
   } catch (error) {
     console.error("Error resetting modem:", error);
-    return res.status(500).json(
-      { message: "Failed to reset modem", data: null, error: error.message || error }
-    );
+    return res.status(500).json({
+      message: "Failed to reset modem",
+      data: null,
+      error: error.message || error,
+    });
   }
-}
+};
 
 const rebootModem = async (req, res) => {
   try {
@@ -209,20 +212,18 @@ const rebootModem = async (req, res) => {
         baseURL: server.url,
       };
       if (!modem) {
-        return res.status(404).json(
-          { message: "Modem not found", data: null, error: true }
-        );
+        return res
+          .status(404)
+          .json({ message: "Modem not found", data: null, error: true });
       }
 
       // Validate that we have an IMEI to work with
       if (!targetImei) {
-        return res.status(400).json(
-          {
-            message: "IMEI is required",
-            data: null,
-            error: true,
-          }
-        );
+        return res.status(400).json({
+          message: "IMEI is required",
+          data: null,
+          error: true,
+        });
       }
 
       // Call the SDK function to reboot the modem
@@ -257,36 +258,40 @@ const rebootModem = async (req, res) => {
     }
   } catch (error) {
     console.error("Error rebooting modem:", error);
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      }
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
   }
-}
+};
 
 const archieveModem = async (req, res) => {
   try {
     const { modemID, archieved } = req.body;
 
     if (!modemID) {
-      return res.status(400).json(
-        { message: "Modem ID is required", data: null, error: true }
-      );
+      return res
+        .status(400)
+        .json({ message: "Modem ID is required", data: null, error: true });
     }
 
     const modem = await modemModel.findById(modemID);
 
     if (!modem) {
-      return res.status(404).json(
-        { message: "Modem not found", data: null, error: true }
-      );
+      return res
+        .status(404)
+        .json({ message: "Modem not found", data: null, error: true });
     }
 
     modem.isArchived = archieved;
     await modem.save();
+
+    const ports = await digitalProductModel.find({ modemId: modemID });
+    ports.forEach(async (port) => {
+      port.isArchived = archieved;
+      await port.save();
+    });
 
     return res.status(200).json({
       message: "Modem archived successfully",
@@ -295,11 +300,13 @@ const archieveModem = async (req, res) => {
     });
   } catch (error) {
     console.error("Error archiving modem:", error);
-    return res.status(500).json(
-      { message: "Internal Server Error", data: null, error: error.message || "Unknown error occurred" }
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
   }
-}
+};
 
 const applySettings = async (req, res) => {
   try {
@@ -310,20 +317,18 @@ const applySettings = async (req, res) => {
 
     // Validate that we have an IMEI to work with
     if (!targetImei) {
-      return res.status(400).json(
-        {
-          message: "IMEI is required",
-          data: null,
-          error: true,
-        }
-      );
+      return res.status(400).json({
+        message: "IMEI is required",
+        data: null,
+        error: true,
+      });
     }
 
     const modem = await modemModel.findOne({ imei: targetImei });
     if (!modem) {
-      return res.status(404).json(
-        { message: "Modem not found", data: null, error: true }
-      );
+      return res
+        .status(404)
+        .json({ message: "Modem not found", data: null, error: true });
     }
 
     const server = await serverModel.findById(modem.sourceServer);
@@ -339,13 +344,11 @@ const applySettings = async (req, res) => {
 
     // Return appropriate response based on the SDK result
     if (result.error) {
-      return res.status(500).json(
-        {
-          message: result.message || "Failed to apply modem settings",
-          data: null,
-          error: result.error,
-        }
-      );
+      return res.status(500).json({
+        message: result.message || "Failed to apply modem settings",
+        data: null,
+        error: result.error,
+      });
     }
 
     // Fetch the latest modem status after applying settings
@@ -385,15 +388,13 @@ const applySettings = async (req, res) => {
     });
   } catch (error) {
     console.error("Error applying modem settings:", error);
-    return res.status(500).json(
-      {
-        message: "Internal Server Error",
-        data: null,
-        error: error.message || "Unknown error occurred",
-      }
-    );
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
   }
-}
+};
 
 module.exports = {
   getModem,
