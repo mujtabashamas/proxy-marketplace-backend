@@ -33,10 +33,6 @@ const getProducts = async (req, res) => {
       "assignedServers"
     );
 
-    // const assignedModemIds = new Set(
-    //   (user.assignedModems || []).map((m) => m.toString())
-    // );
-
     const allProducts = [];
 
     // First, get all unique port IDs from all products
@@ -47,8 +43,7 @@ const getProducts = async (req, res) => {
     // Fetch all ports with their modem data in a single query
     const ports = await digitalProductModel
       .find({ _id: { $in: allPortIds } })
-      .populate("modemId")
-      .lean();
+      .populate("modemId");
 
     // Create a map of portId to modemId for quick lookup
     const portToModemMap = new Map(

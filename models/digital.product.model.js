@@ -38,6 +38,7 @@ const DigitalProductSchema = new Schema({
     enum: ["active", "expired", "suspended"],
     default: "active",
   },
+  ipResetTime: { type: Date },
   result: {
     type: Object,
     default: {},

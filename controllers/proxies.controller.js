@@ -6,7 +6,7 @@ const User = require("../models/user.model.js");
 const Transfer = require("../models/transfer.model.js");
 const Transaction = require("../models/transaction.model.js");
 const Server = require("../models/server.model.js");
-const Modem = require("../models/modem.model.js");
+const modemModel = require("../models/modem.model.js");
 const ProxySDK = require("../proxy-sdk");
 
 const {
@@ -45,23 +45,6 @@ const extendSubscription = async (req, res) => {
     const product = await Product.findOne({
       assignedServers: { $in: [digitalProduct.serverId] },
     });
-    const server = await Server.findById(digitalProduct.serverId);
-    const auth = {
-      baseURL: server.baseURL,
-      username: server.username,
-      password: server.password,
-    };
-    const resetResponse = await ProxySDK.resetPortBandwidth(
-      auth,
-      digitalProduct.portID
-    );
-    if (resetResponse.error) {
-      return res.status(500).json({
-        message: "Failed to reset port bandwidth",
-        data: null,
-        error: true,
-      });
-    }
 
     if (!product) {
       return res
@@ -87,6 +70,55 @@ const extendSubscription = async (req, res) => {
         error: true,
       });
     }
+
+    const server = await Server.findById(digitalProduct.serverId);
+    const auth = {
+      baseURL: server.url,
+      username: server.username,
+      password: server.password,
+    };
+    const resetResponse = await ProxySDK.resetPortBandwidth(
+      auth,
+      digitalProduct.portID
+    );
+    if (resetResponse.error) {
+      return res.status(500).json({
+        message: "Failed to reset port bandwidth",
+        data: null,
+        error: true,
+      });
+    }
+    const modem = await modemModel.findOne({ _id: digitalProduct.modemId });
+    if (!modem) {
+      return res
+        .status(404)
+        .json({ message: "Modem not found", data: null, error: true });
+    }
+    const resetResponse2 = await ProxySDK.setRotationTime(
+      auth,
+      modem.imei,
+      modem.nick,
+      0
+    );
+    if (resetResponse2.error) {
+      return res.status(500).json({
+        message: "Failed to reset port rotation time",
+        data: null,
+        error: true,
+      });
+    }
+
+    const applyModem = await ProxySDK.applyModemSettings(auth, modem.imei);
+    if (applyModem.error) {
+      return res.status(500).json({
+        message: "Failed to apply modem settings",
+        data: null,
+        error: true,
+      });
+    }
+
+    digitalProduct.rotationEnabled = false;
+    digitalProduct.rotationIntervalMinutes = 0;
 
     // Update digital product subscription expiry
     digitalProduct.userId = user._id;
@@ -249,11 +281,12 @@ const purchaseDigitalProducts = async (req, res) => {
         serverId,
         userId: null,
         isListed: true,
+        isArchived: false,
       });
       if (digitalProduct) {
         const server = await Server.findById(serverId);
         const auth = {
-          baseURL: server.baseURL,
+          baseURL: server.url,
           username: server.username,
           password: server.password,
         };
@@ -268,6 +301,40 @@ const purchaseDigitalProducts = async (req, res) => {
             error: true,
           });
         }
+        const modem = await modemModel.findOne({
+          _id: digitalProduct.modemId,
+        });
+        if (!modem) {
+          return res
+            .status(404)
+            .json({ message: "Modem not found", data: null, error: true });
+        }
+        const resetResponse2 = await ProxySDK.setRotationTime(
+          auth,
+          modem.imei,
+          modem.nick,
+          0
+        );
+        if (resetResponse2.error) {
+          return res.status(500).json({
+            message: "Failed to reset port rotation time",
+            data: null,
+            error: true,
+          });
+        }
+
+        const applyModem = await ProxySDK.applyModemSettings(auth, modem.imei);
+        if (applyModem.error) {
+          return res.status(500).json({
+            message: "Failed to apply modem settings",
+            data: null,
+            error: true,
+          });
+        }
+
+        digitalProduct.rotationEnabled = false;
+        digitalProduct.rotationIntervalMinutes = 0;
+
         digitalProduct.userId = user._id;
         digitalProduct.expiry = new Date(
           new Date().getTime() +

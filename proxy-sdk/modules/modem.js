@@ -125,19 +125,33 @@ async function rebootModem(auth, imei) {
   }
 
   try {
-    const url = `${baseURL}/modem/reboot?imei=${encodeURIComponent(imei)}`;
-    // add timeout 160 1secs
-    const res = await axios.get(url, {
-      auth: {
-        username: auth.username,
-        password: auth.password,
-      },
-      timeout: 160000,
-    });
+    const basicAuth = Buffer.from(`${auth.username}:${auth.password}`).toString(
+      "base64"
+    );
+
+    const response = await axios.get(
+      `${baseURL}/modem/reboot?imei=${encodeURIComponent(imei)}`,
+      {
+        headers: {
+          Authorization: `Basic ${basicAuth}`,
+          Accept: "application/json",
+        },
+        timeout: 160000,
+      }
+    );
+    // const url = `${baseURL}/modem/reboot?imei=${encodeURIComponent(imei)}`;
+    // // add timeout 160 1secs
+    // const res = await axios.get(url, {
+    //   auth: {
+    //     username: auth.username,
+    //     password: auth.password,
+    //   },
+    //   timeout: 160000,
+    // });
 
     return {
       message: "Modem reboot triggered",
-      data: res.data,
+      data: response.data,
       error: null,
     };
   } catch (error) {

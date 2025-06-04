@@ -359,66 +359,75 @@ const createServerPort = async (req, res) => {
         );
     }
 
-    const auth = {
-      username: server.username,
-      password: server.password,
-      baseURL: server.url,
+    // const auth = {
+    //   username: server.username,
+    //   password: server.password,
+    //   baseURL: server.url,
+    // };
+
+    server.settings = {
+      uploadSpeed: bandlimin,
+      downloadSpeed: bandlimout,
+      quotaType: QUOTA_TYPE,
+      bw_quota: bw_quota,
     };
 
-    const updatePorts = await digitalProductModel.find({
-      serverId: server._id,
-    });
+    await server.save();
 
-    if (updatePorts.length === 0) {
-      return res.status(404).json(
-        {
-          message: "No ports found for this server",
-          data: null,
-          error: true,
-        },
-        { status: 404 }
-      );
-    }
+    // const updatePorts = await digitalProductModel.find({
+    //   serverId: server._id,
+    // });
 
-    for (const port of updatePorts) {
-      port.bandwidthlimin = bandlimin;
-      port.bandwidthlimout = bandlimout;
-      port.bw_quota = bw_quota;
-      port.quotaType = QUOTA_TYPE;
-      await port.save();
+    // if (updatePorts.length === 0) {
+    //   return res.status(404).json(
+    //     {
+    //       message: "No ports found for this server",
+    //       data: null,
+    //       error: true,
+    //     },
+    //     { status: 404 }
+    //   );
+    // }
 
-      const modem = await modemModel.findById(port.modemId);
+    // for (const port of updatePorts) {
+    //   port.bandwidthlimin = bandlimin;
+    //   port.bandwidthlimout = bandlimout;
+    //   port.bw_quota = bw_quota;
+    //   port.quotaType = QUOTA_TYPE;
+    //   await port.save();
 
-      const portData = {
-        portID: port.portID,
-        IMEI: modem.imei,
-        portName: port.portName,
-        http_port: port.portHttp,
-        socks_port: port.portSocks5,
-        proxy_login: port.username,
-        proxy_password: port.password,
-        bandlimin: port.bandwidthlimin || 0,
-        bandlimout: port.bandwidthlimout || 0,
-        QUOTA_TYPE: port.quotaType || "daily",
-        bw_quota: port.bw_quota || 0,
-      };
+    //   const modem = await modemModel.findById(port.modemId);
 
-      // Step 1: Store the port data
-      const storeResult = await ProxySDK.storePort(auth, portData);
-      if (storeResult.error) {
-        console.log(storeResult);
-        continue;
-      }
-      // Step 2: Apply settings to the port
-      const applyResult = await ProxySDK.applyPortSettings(
-        auth,
-        portData.portID
-      );
-      if (applyResult.error) {
-        console.log(applyResult);
-        continue;
-      }
-    }
+    //   const portData = {
+    //     portID: port.portID,
+    //     IMEI: modem.imei,
+    //     portName: port.portName,
+    //     http_port: port.portHttp,
+    //     socks_port: port.portSocks5,
+    //     proxy_login: port.username,
+    //     proxy_password: port.password,
+    //     bandlimin: port.bandwidthlimin || 0,
+    //     bandlimout: port.bandwidthlimout || 0,
+    //     QUOTA_TYPE: port.quotaType || "daily",
+    //     bw_quota: port.bw_quota || 0,
+    //   };
+
+    //   // Step 1: Store the port data
+    //   const storeResult = await ProxySDK.storePort(auth, portData);
+    //   if (storeResult.error) {
+    //     console.log(storeResult);
+    //     continue;
+    //   }
+    //   // Step 2: Apply settings to the port
+    //   const applyResult = await ProxySDK.applyPortSettings(
+    //     auth,
+    //     portData.portID
+    //   );
+    //   if (applyResult.error) {
+    //     console.log(applyResult);
+    //     continue;
+    //   }
+    // }
 
     return res.status(200).json({
       message: "Port created and settings applied successfully",

@@ -526,9 +526,13 @@ const createPort = async (req, res) => {
         }
       } else {
         // Create new digital product
-        const newDigitalProduct = await digitalProductModel.create(
-          digitalProductData
-        );
+        const newDigitalProduct = await digitalProductModel.create({
+          ...digitalProductData,
+          bandwidthlimin: server.settings.uploadSpeed,
+          bandwidthlimout: server.settings.downloadSpeed,
+          quotaType: server.settings.quotaType,
+          bw_quota: server.settings.bw_quota,
+        });
         await modemModel.findByIdAndUpdate(modem._id, {
           $push: { digitalProducts: newDigitalProduct._id },
         });

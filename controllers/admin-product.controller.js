@@ -248,7 +248,10 @@ const archiveDigitalProducts = async (req, res) => {
 
 const getProducts = async (req, res) => {
   try {
-    let products = await productModel.find({}).sort({ createdAt: -1 });
+    let products = await productModel
+      .find({})
+      .populate("assignedServers")
+      .sort({ createdAt: -1 });
 
     let availablePorts = 0;
     let totalPorts = 0;
@@ -262,12 +265,12 @@ const getProducts = async (req, res) => {
           (product) =>
             product.isListed && product.userId === null && !product.isArchived
         ).length;
-        // product.availablePortsId = server?.digitalProducts
-        //   .filter(
-        //     (product) =>
-        //       product.isListed && product.userId === null && !product.isArchived
-        //   )
-        //   .map((product) => product._id);
+        product.availablePortsId = server?.digitalProducts
+          .filter(
+            (product) =>
+              product.isListed && product.userId === null && !product.isArchived
+          )
+          .map((product) => product._id);
         totalPorts += server?.digitalProducts?.length;
         product.availablePorts = availablePorts;
         product.totalPorts = totalPorts;
@@ -277,7 +280,10 @@ const getProducts = async (req, res) => {
 
     await Promise.all(assignedServers);
 
-    products = await productModel.find({}).sort({ createdAt: -1 });
+    products = await productModel
+      .find({})
+      .populate("assignedServers")
+      .sort({ createdAt: -1 });
 
     return res.json({
       data: products,
@@ -379,84 +385,167 @@ const getSingleProduct = async (req, res) => {
   }
 };
 
+// const updateProduct = async (request, res) => {
+//   try {
+//     console.log("this is the request :", request.body);
+//     const body = request.body;
+
+//     const { id } = request.params;
+
+//     let availablePorts = 0;
+//     let totalPorts = 0;
+
+//     const currentProduct = await productModel.findById(id);
+//     // currentProduct.assignedServers.forEach(async (serverId) => {
+//     //   const server = await serverModel.findById(serverId);
+//     //   server.productId = null;
+//     //   await server.save();
+//     // });
+//     // currentProduct.assignedServers = [];
+//     // await currentProduct.save();
+
+//     const assignedServers = body.assignedServers.map(async (serverId) => {
+//       const server = await serverModel
+//         .findById(serverId)
+//         .populate("digitalProducts");
+//       server.productId = id;
+
+//       const digitalProducts = await digitalProductModel.find({
+//         serverId: serverId,
+//       });
+//       for (const digitalProduct of digitalProducts) {
+//         digitalProduct.prices = body.pricing;
+//         digitalProduct.productId = id;
+//         await digitalProduct.save();
+//       }
+//       availablePorts += server.digitalProducts.filter(
+//         (product) =>
+//           product.isListed && product.userId === null && !product.isArchived
+//       ).length;
+//       totalPorts += server.digitalProducts.length;
+//       currentProduct.availablePortsId = server.digitalProducts
+//         .filter(
+//           (product) =>
+//             product.isListed && product.userId === null && !product.isArchived
+//         )
+//         .map((product) => product._id);
+//       await server.save();
+//     });
+
+//     await Promise.all(assignedServers);
+
+//     if (currentProduct) {
+//       currentProduct.pricing = body.pricing;
+//       currentProduct.name = body.name;
+//       currentProduct.country = body.country;
+//       currentProduct.carrier = body.carrier;
+//       currentProduct.assignedServers = body.assignedServers;
+//       currentProduct.availablePorts = availablePorts;
+//       currentProduct.totalPorts = totalPorts;
+//       currentProduct.status = body.status;
+//       currentProduct.updatedAt = new Date();
+//       await currentProduct.save();
+//     } else {
+//       return res
+//         .status(404)
+//         .json({ data: null, error: true, message: "Error updating product" });
+//     }
+
+//     return res.json({
+//       message: "Product updated successfully",
+//       data: currentProduct,
+//       error: false,
+//     });
+//   } catch (error) {
+//     console.error("Error updating product:", error);
+//     return res
+//       .status(500)
+//       .json({ data: null, error: true, message: "Internal Server Error" });
+//   }
+// };
+
 const updateProduct = async (request, res) => {
   try {
     console.log("this is the request :", request.body);
     const body = request.body;
-
     const { id } = request.params;
 
     let availablePorts = 0;
     let totalPorts = 0;
+    const availablePortsIds = [];
 
     const currentProduct = await productModel.findById(id);
-    currentProduct.assignedServers.forEach(async (serverId) => {
-      const server = await serverModel.findById(serverId);
+    if (!currentProduct) {
+      return res.status(404).json({
+        data: null,
+        error: true,
+        message: "Product not found",
+      });
+    }
+    const servers = await serverModel.find({ productId: id });
+    servers.forEach(async (server) => {
       server.productId = null;
       await server.save();
     });
-    currentProduct.assignedServers = [];
-    await currentProduct.save();
 
-    const assignedServers = body.assignedServers.map(async (serverId) => {
+    // Process each server sequentially to avoid parallel saves
+    for (const serverId of body.assignedServers) {
       const server = await serverModel
         .findById(serverId)
         .populate("digitalProducts");
-      server.productId = id;
+      if (!server) continue;
 
+      server.productId = id;
+      await server.save();
+
+      // Update digital products
       const digitalProducts = await digitalProductModel.find({
         serverId: serverId,
       });
+
       for (const digitalProduct of digitalProducts) {
         digitalProduct.prices = body.pricing;
         digitalProduct.productId = id;
         await digitalProduct.save();
       }
-      availablePorts += server.digitalProducts.filter(
+
+      // Calculate available ports
+      const availableDigitalProducts = server.digitalProducts.filter(
         (product) =>
           product.isListed && product.userId === null && !product.isArchived
-      ).length;
+      );
+
+      availablePorts += availableDigitalProducts.length;
       totalPorts += server.digitalProducts.length;
-      product.availablePortsId = server.digitalProducts
-        .filter(
-          (product) =>
-            product.isListed && product.userId === null && !product.isArchived
-        )
-        .map((product) => product._id);
-      await server.save();
-    });
-
-    await Promise.all(assignedServers);
-
-    const product = await productModel.findById(id);
-
-    if (product) {
-      product.pricing = body.pricing;
-      product.name = body.name;
-      product.country = body.country;
-      product.carrier = body.carrier;
-      product.assignedServers = body.assignedServers;
-      product.availablePorts = availablePorts;
-      product.totalPorts = totalPorts;
-      product.status = body.status;
-      product.updatedAt = new Date();
-      await product.save();
-    } else {
-      return res
-        .status(404)
-        .json({ data: null, error: true, message: "Error updating product" });
+      availablePortsIds.push(...availableDigitalProducts.map((p) => p._id));
     }
+
+    // Update the product
+    currentProduct.pricing = body.pricing;
+    currentProduct.name = body.name;
+    currentProduct.country = body.country;
+    currentProduct.carrier = body.carrier;
+    currentProduct.assignedServers = body.assignedServers;
+    currentProduct.availablePorts = availablePorts;
+    currentProduct.availablePortsId = availablePortsIds;
+    currentProduct.totalPorts = totalPorts;
+    currentProduct.status = body.status;
+    currentProduct.updatedAt = new Date();
+
+    await currentProduct.save();
 
     return res.json({
       message: "Product updated successfully",
-      data: product,
+      data: currentProduct,
       error: false,
     });
   } catch (error) {
     console.error("Error updating product:", error);
-    return res
-      .status(500)
-      .json({ data: null, error: true, message: "Internal Server Error" });
+    return res.status(500).json({
+      data: null,
+      error: true,
+      message: "Internal Server Error",
+    });
   }
 };
 

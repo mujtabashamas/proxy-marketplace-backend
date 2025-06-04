@@ -20,6 +20,15 @@ const serverSchema = new mongoose.Schema(
     notes: { type: String },
     lastPing: { type: Date },
     result: { type: Object },
+    settings: {
+      type: Object,
+      default: {
+        uploadSpeed: 0,
+        downloadSpeed: 0,
+        quotaType: "daily",
+        bw_quota: 0,
+      },
+    },
     modems: [
       {
         type: mongoose.Schema.Types.ObjectId,
@@ -39,6 +48,5 @@ const serverSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
-
 
 module.exports = mongoose.model("Server", serverSchema);
