@@ -378,25 +378,25 @@ const createPort = async (req, res) => {
       PROXY_VALID_BEFORE: req.body?.PROXY_VALID_BEFORE || null,
       bandlimin:
         req.body?.bandlimin ||
-        existingPort?.bandlimin ||
+        server?.settings?.uploadSpeed ||
         existingProduct?.bandlimin ||
         setting.defaultSettings.downloadLimit ||
         0,
       bandlimout:
         req.body?.bandlimout ||
-        existingPort?.bandlimout ||
+        server?.settings?.downloadSpeed ||
         existingProduct?.bandlimout ||
         setting.defaultSettings.uploadLimit ||
         0,
       QUOTA_TYPE:
         req.body?.QUOTA_TYPE ||
-        existingPort?.quotaType ||
+        server?.settings?.quotaType ||
         existingProduct?.quotaType ||
         setting.defaultSettings.quotaType ||
         "daily",
       bw_quota:
         req.body?.bw_quota ||
-        existingPort?.bw_quota ||
+        server?.settings?.bw_quota ||
         existingProduct?.bw_quota ||
         setting.defaultSettings.quota ||
         0,
