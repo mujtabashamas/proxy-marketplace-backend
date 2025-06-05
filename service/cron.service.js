@@ -15,5 +15,5 @@ async function scheduleServerSyncTask() {
 }
 
 // Schedule a job to run every 1 min
-cron.schedule('*/5 * * * *', scheduleServerSyncTask);
-scheduleServerSyncTask();
+// cron.schedule('*/5 * * * *', scheduleServerSyncTask);
+// scheduleServerSyncTask();
