@@ -19,10 +19,12 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-app.use(cors({
-  origin: process.env.CLIENT_ORIGIN || "http://localhost:3000",
-  credentials: true,
-}));
+app.use(
+  cors({
+    origin: process.env.CLIENT_ORIGIN || "http://localhost:3000",
+    credentials: true,
+  })
+);
 app.use(express.json());
 app.use(cookieParser());
 
@@ -50,7 +52,7 @@ mongoConnect()
     require("./service/cron.service");
 
     app.use("/api/auth", authRoute);
-    app.use('/api/proxies', proxiesRoute);
+    app.use("/api/proxies", proxiesRoute);
     app.use("/api/products", productsRoute);
     app.use("/api/admin", adminRoute);
     app.use("/api/billing", billingRoute);

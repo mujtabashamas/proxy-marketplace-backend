@@ -175,7 +175,7 @@ const createServer = async (req, res) => {
 const updateServer = async (req, res) => {
   const { id, ...updates } = req.body;
   // Only allow name, username, and password to be updated
-  const allowedFields = ["name", "url", "username", "password"];
+  const allowedFields = ["name", "url", "nickname", "username", "password"];
   const filteredUpdates = {};
   for (const key of allowedFields) {
     if (updates[key] !== undefined) filteredUpdates[key] = updates[key];

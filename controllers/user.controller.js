@@ -273,9 +273,9 @@ const resetIP = async (req, res) => {
       modemId: modem._id,
     });
 
-    if (digitalProduct.ipResetTime.getTime() > Date.now() - 10 * 60 * 1000) {
+    if (digitalProduct?.ipResetTime?.getTime() > Date.now() - 10 * 60 * 1000) {
       const nextResetTime =
-        Number(digitalProduct.ipResetTime.getTime()) + 10 * 60 * 1000;
+        Number(digitalProduct.ipResetTime?.getTime()) + 10 * 60 * 1000;
       const remainingTime = Math.ceil(
         (nextResetTime - Date.now()) / (60 * 1000)
       );

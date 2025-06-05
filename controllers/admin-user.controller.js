@@ -2,6 +2,9 @@ const userModel = require("../models/user.model");
 const transferModel = require("../models/transfer.model");
 const paymentModel = require("../models/payment.model");
 const transactionModel = require("../models/transaction.model");
+const jwt = require("jsonwebtoken");
+const CONSTANTS = require("../constants");
+const bcrypt = require("bcrypt");
 const {
   getNowPaymentsToken,
   getUserBalance,
@@ -419,6 +422,7 @@ const deleteUser = async (req, res) => {
     let password = null;
     try {
       const body = req.body;
+
       password = body.password;
     } catch (e) {
       return res
@@ -431,15 +435,7 @@ const deleteUser = async (req, res) => {
         .json({ data: null, error: true, message: "Password required." });
     }
 
-    if (!authResult.userId) {
-      return res
-        .status(400)
-        .json({ data: null, error: true, message: "Admin email required." });
-    }
-    const admin = await userModel.findOne({
-      _id: authResult.userId,
-      isAdmin: true,
-    });
+    const admin = await userModel.findById(req.user._id);
     if (!admin) {
       return res.status(403).json({
         data: null,
