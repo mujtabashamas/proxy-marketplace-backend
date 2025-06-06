@@ -3,6 +3,7 @@ const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const dotenv = require("dotenv");
 const mongoConnect = require("./service/mongoConnect.js");
+var logger = require('morgan')
 
 const authRoute = require("./routes/auth.js");
 const proxiesRoute = require("./routes/proxies.js");
@@ -27,6 +28,7 @@ app.use(
 );
 app.use(express.json());
 app.use(cookieParser());
+app.use(logger('dev'));
 
 app.get("/", (req, res) => {
   res.send("Hello World!");
