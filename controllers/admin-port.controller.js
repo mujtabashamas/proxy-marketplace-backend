@@ -233,6 +233,7 @@ const createPort = async (req, res) => {
       socks_port,
       proxy_login,
       proxy_password,
+      isListed
     } = req.body;
 
     // Generate unique credentials if not provided
@@ -263,7 +264,8 @@ const createPort = async (req, res) => {
           // Generate a random alphanumeric username with mixed case
           const chars =
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-          const length = 10 + Math.floor(Math.random() * 6); // 10-15 characters
+          // fix to 10 characters
+          const length = 10;
           let username = "";
 
           // Ensure first character is a letter
@@ -280,7 +282,6 @@ const createPort = async (req, res) => {
         "username"
       );
     }
-
     if (!proxy_password) {
       proxy_password = await generateUnique(
         "proxy_password",
@@ -291,7 +292,8 @@ const createPort = async (req, res) => {
           const numbers = "0123456789";
           const allChars = upperChars + lowerChars + numbers;
 
-          const length = 14 + Math.floor(Math.random() * 7); // 14-20 characters
+          // fix to 10 characters
+          const length = 10;
           let password = [];
 
           // Ensure at least one of each type
@@ -342,9 +344,30 @@ const createPort = async (req, res) => {
     }
 
     // Check if a digital product already exists for this port
-    const existingProduct = await digitalProductModel.findOne({
+    let existingProduct = await digitalProductModel.findOne({
       portID: portID,
     });
+
+    if (existingProduct) {
+      console.log(existingProduct.portID === portID)
+      console.log(existingProduct.portHttp.toString() === http_port.toString())
+      console.log(existingProduct.portSocks5.toString() === socks_port.toString())
+      console.log(existingProduct.username === proxy_login)
+      console.log(existingProduct.password === proxy_password)
+      if (existingProduct.portID === portID &&
+        existingProduct.portHttp.toString() === http_port.toString() &&
+        existingProduct.portSocks5.toString() === socks_port.toString() &&
+        existingProduct.username === proxy_login &&
+        existingProduct.password === proxy_password) {
+        existingProduct.isListed = isListed === "on";
+        existingProduct = await existingProduct.save()
+        return res.json({
+          message: "Port Updated",
+          data: existingProduct,
+          error: false,
+        });
+      }
+    }
 
     const setting = await settingModel.findOne({});
 
@@ -424,8 +447,9 @@ const createPort = async (req, res) => {
 
     // Step 1: Store the port data
     const storeResult = await ProxySDK.storePort(auth, portData);
+    console.log("store result")
+    console.log(storeResult)
 
-    console.log(portData, auth, storeResult);
 
     if (storeResult.error) {
       return res.status(500).json({
@@ -437,6 +461,8 @@ const createPort = async (req, res) => {
 
     // Step 2: Apply settings to the port
     const applyResult = await ProxySDK.applyPortSettings(auth, portData.portID);
+    console.log("apply result")
+    console.log(applyResult)
 
     // Instead of updating the modem document with proxies,
     // find or create a digital product for this port
@@ -456,6 +482,7 @@ const createPort = async (req, res) => {
         portSocks5: parseInt(portData.socks_port) || existingProduct.portSocks5,
         username: portData.proxy_login || existingProduct.username,
         password: portData.proxy_password || existingProduct.password,
+        proxyType: "mobile",
         status: "active",
         modemId: modem._id,
         serverId: modem.sourceServer,
@@ -492,8 +519,8 @@ const createPort = async (req, res) => {
           req.body?.isListed === "off"
             ? false
             : req.body?.isListed === "on"
-            ? true
-            : existingProduct?.isListed,
+              ? true
+              : existingProduct?.isListed,
       };
 
       if (existingProduct) {
@@ -526,8 +553,19 @@ const createPort = async (req, res) => {
         }
       } else {
         // Create new digital product
+
+        const portsResponse = await ProxySDK.listActivePorts(auth);
+        console.log("ports response")
+        console.log(portsResponse)
+        const ports = portsResponse?.data[modem.imei] || [];
+        console.log("ports")
+        console.log(ports)
+
+        let result = ports.find((port) => port.portID === portData.portID);
+
         const newDigitalProduct = await digitalProductModel.create({
           ...digitalProductData,
+          result,
           bandwidthlimin: server.settings.uploadSpeed,
           bandwidthlimout: server.settings.downloadSpeed,
           quotaType: server.settings.quotaType,
@@ -873,10 +911,10 @@ const getAssignPorts = async (req, res) => {
             port,
             assignedTo: user
               ? {
-                  _id: user._id,
-                  fullName: user.fullName,
-                  email: user.email,
-                }
+                _id: user._id,
+                fullName: user.fullName,
+                email: user.email,
+              }
               : null,
           },
           error: false,

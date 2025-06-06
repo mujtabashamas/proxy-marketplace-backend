@@ -259,6 +259,18 @@ const deleteServer = async (req, res) => {
         .json({ message: "Server not found", data: null, error: true });
     }
 
+    // check if product exist and is active
+    const product = await productModel.findOne({ assignedServers: { $in: id } });
+    if (product) {
+      if (product.status === "active") {
+        return res.status(400).json({
+          message: "Server is assigned to an active product",
+          data: null,
+          error: true,
+        });
+      }
+    }
+
     // Delete all modems linked to this server
     if (Array.isArray(server.modems) && server.modems.length > 0) {
       await modemModel.deleteMany({ _id: { $in: server.modems } });

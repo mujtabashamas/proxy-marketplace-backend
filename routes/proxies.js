@@ -6,7 +6,7 @@ const router = express.Router();
 
 router.post("/extend-subscription", authoirzation, extendSubscription);
 router.post("/purchase-digital-product", authoirzation, purchaseDigitalProducts);
-router.post("/roration-timer", authoirzation, rotationTimer);
+router.post("/rotation-timer", authoirzation, rotationTimer);
 router.get("/transfer-status", authoirzation, transferStatus);
 router.get('/', authoirzation, getDigitalProducts);
 
