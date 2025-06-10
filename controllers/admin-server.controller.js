@@ -260,7 +260,9 @@ const deleteServer = async (req, res) => {
     }
 
     // check if product exist and is active
-    const product = await productModel.findOne({ assignedServers: { $in: id } });
+    const product = await productModel.findOne({
+      assignedServers: { $in: id },
+    });
     if (product) {
       if (product.status === "active") {
         return res.status(400).json({

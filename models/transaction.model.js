@@ -19,6 +19,10 @@ const transactionSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    adjustmentType: {
+      type: String,
+      default: "",
+    },
     amount: { type: Number, required: true },
     currency: { type: String, default: "USD" },
     duration: { type: String },
@@ -32,7 +36,7 @@ const transactionSchema = new mongoose.Schema(
       ref: "DigitalProduct",
     },
     serverId: { type: mongoose.Schema.Types.ObjectId, ref: "Server" },
-    meta: { type: Object },
+    meta: { type: Object, default: {} },
     notes: { type: String },
   },
   { timestamps: true }

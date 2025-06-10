@@ -223,6 +223,395 @@ const getPortInfo = async (req, res) => {
   }
 };
 
+// const createPort = async (req, res) => {
+//   try {
+//     let {
+//       portID,
+//       IMEI,
+//       // portName,
+//       http_port,
+//       socks_port,
+//       proxy_login,
+//       proxy_password,
+//       isListed,
+//     } = req.body;
+
+//     // Generate unique credentials if not provided
+//     async function generateUnique(field, generator, model, dbField) {
+//       let value,
+//         exists,
+//         attempts = 0;
+//       do {
+//         value = generator();
+//         exists = await model.findOne({ [dbField]: value });
+//         attempts++;
+//       } while (exists && attempts < 10);
+//       return value;
+//     }
+
+//     if (!portID) {
+//       portID = await generateUnique(
+//         "portID",
+//         () => `XENPORT${Math.floor(100 + Math.random() * 900)}`,
+//         digitalProductModel,
+//         "portID"
+//       );
+//     }
+//     if (!proxy_login) {
+//       proxy_login = await generateUnique(
+//         "proxy_login",
+//         () => {
+//           // Generate a random alphanumeric username with mixed case
+//           const chars =
+//             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+//           // fix to 10 characters
+//           const length = 10;
+//           let username = "";
+
+//           // Ensure first character is a letter
+//           username += chars.charAt(Math.floor(Math.random() * 52));
+
+//           // Add remaining characters
+//           for (let i = 1; i < length; i++) {
+//             username += chars.charAt(Math.floor(Math.random() * chars.length));
+//           }
+
+//           return username;
+//         },
+//         digitalProductModel,
+//         "username"
+//       );
+//     }
+//     if (!proxy_password) {
+//       proxy_password = await generateUnique(
+//         "proxy_password",
+//         () => {
+//           // Generate a strong random password with mixed case letters and numbers
+//           const upperChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+//           const lowerChars = "abcdefghijklmnopqrstuvwxyz";
+//           const numbers = "0123456789";
+//           const allChars = upperChars + lowerChars + numbers;
+
+//           // fix to 10 characters
+//           const length = 10;
+//           let password = [];
+
+//           // Ensure at least one of each type
+//           password.push(
+//             upperChars.charAt(Math.floor(Math.random() * upperChars.length))
+//           );
+//           password.push(
+//             lowerChars.charAt(Math.floor(Math.random() * lowerChars.length))
+//           );
+//           password.push(
+//             numbers.charAt(Math.floor(Math.random() * numbers.length))
+//           );
+
+//           // Fill the rest randomly
+//           for (let i = 3; i < length; i++) {
+//             password.push(
+//               allChars.charAt(Math.floor(Math.random() * allChars.length))
+//             );
+//           }
+
+//           // Shuffle the password array
+//           for (let i = password.length - 1; i > 0; i--) {
+//             const j = Math.floor(Math.random() * (i + 1));
+//             [password[i], password[j]] = [password[j], password[i]];
+//           }
+
+//           return password.join("");
+//         },
+//         digitalProductModel,
+//         "password"
+//       );
+//     }
+//     if (!http_port) {
+//       http_port = await generateUnique(
+//         "http_port",
+//         () => Math.floor(8001 + Math.random() * (8999 - 8001 + 1)),
+//         digitalProductModel,
+//         "portHttp"
+//       );
+//     }
+//     if (!socks_port) {
+//       socks_port = await generateUnique(
+//         "socks_port",
+//         () => Math.floor(5001 + Math.random() * (5999 - 5001 + 1)),
+//         digitalProductModel,
+//         "portSocks5"
+//       );
+//     }
+
+//     // Check if a digital product already exists for this port
+//     let existingProduct = await digitalProductModel.findOne({
+//       portID: portID,
+//     });
+
+//     if (existingProduct) {
+//       console.log(existingProduct.portID === portID);
+//       console.log(existingProduct.portHttp.toString() === http_port.toString());
+//       console.log(
+//         existingProduct.portSocks5.toString() === socks_port.toString()
+//       );
+//       console.log(existingProduct.username === proxy_login);
+//       console.log(existingProduct.password === proxy_password);
+//       if (
+//         existingProduct.portID === portID &&
+//         existingProduct.portHttp.toString() === http_port.toString() &&
+//         existingProduct.portSocks5.toString() === socks_port.toString() &&
+//         existingProduct.username === proxy_login &&
+//         existingProduct.password === proxy_password
+//       ) {
+//         existingProduct.isListed = isListed === "on";
+//         existingProduct = await existingProduct.save();
+//         return res.json({
+//           message: "Port Updated",
+//           data: existingProduct,
+//           error: false,
+//         });
+//       }
+//     }
+
+//     const setting = await settingModel.findOne({});
+
+//     const modem = await modemModel.findOne({ imei: IMEI });
+
+//     if (!modem) {
+//       return res
+//         .status(404)
+//         .json({ message: "Modem not found", data: null, error: true });
+//     }
+//     const server = await serverModel.findById(modem.sourceServer);
+
+//     const auth = {
+//       username: server.username,
+//       password: server.password,
+//       baseURL: server.url,
+//     };
+
+//     const existingPort = await digitalProductModel.findOne({
+//       serverId: server._id,
+//     });
+
+//     const portData = {
+//       portID,
+//       IMEI,
+//       portName: portID,
+//       http_port,
+//       socks_port,
+//       proxy_login,
+//       proxy_password,
+//       PROXY_VALID_BEFORE: req.body?.PROXY_VALID_BEFORE || null,
+//       bandlimin:
+//         req.body?.bandlimin ||
+//         server?.settings?.uploadSpeed ||
+//         existingProduct?.bandlimin ||
+//         setting.defaultSettings.downloadLimit ||
+//         0,
+//       bandlimout:
+//         req.body?.bandlimout ||
+//         server?.settings?.downloadSpeed ||
+//         existingProduct?.bandlimout ||
+//         setting.defaultSettings.uploadLimit ||
+//         0,
+//       QUOTA_TYPE:
+//         req.body?.QUOTA_TYPE ||
+//         server?.settings?.quotaType ||
+//         existingProduct?.quotaType ||
+//         setting.defaultSettings.quotaType ||
+//         "daily",
+//       bw_quota:
+//         req.body?.bw_quota ||
+//         server?.settings?.bw_quota ||
+//         existingProduct?.bw_quota ||
+//         setting.defaultSettings.quota ||
+//         0,
+//       OS:
+//         req.body?.OS || (req.body?.OS === "" ? "" : existingProduct?.OS || ""),
+//       white_list: req.body?.white_list || [],
+//     };
+
+//     if (
+//       !portData.IMEI &&
+//       !portData.http_port &&
+//       !portData.portID &&
+//       portData.portName &&
+//       portData.proxy_login &&
+//       portData.proxy_password &&
+//       portData.socks_port
+//     ) {
+//       return res.status(400).json({
+//         message:
+//           "portID, IMEI, portName, http_port, socks_port, proxy_login, proxy_password, is required",
+//         data: null,
+//         error: true,
+//       });
+//     }
+
+//     // Step 1: Store the port data
+//     const storeResult = await ProxySDK.storePort(auth, portData);
+//     console.log("store result");
+//     console.log(storeResult);
+
+//     if (storeResult.error) {
+//       return res.status(500).json({
+//         message: storeResult.message || "Failed to store port",
+//         data: null,
+//         error: storeResult.error,
+//       });
+//     }
+
+//     // Step 2: Apply settings to the port
+//     const applyResult = await ProxySDK.applyPortSettings(auth, portData.portID);
+//     console.log("apply result");
+//     console.log(applyResult);
+
+//     // Instead of updating the modem document with proxies,
+//     // find or create a digital product for this port
+//     if (modem) {
+//       // Extract domain from server URL or use default
+//       const domain = server?.url || "example.com";
+
+//       // Prepare digital product data
+//       const digitalProductData = {
+//         portUID:
+//           existingProduct?.portUID ||
+//           `XenPort_${randomUUID().replace(/-/g, "").slice(0, 5)}`,
+//         carrier: modem.modem_details?.provider || "Unknown",
+//         portID: portData.portID,
+//         ipAddress: domain,
+//         portHttp: parseInt(portData.http_port) || existingProduct.portHttp,
+//         portSocks5: parseInt(portData.socks_port) || existingProduct.portSocks5,
+//         username: portData.proxy_login || existingProduct.username,
+//         password: portData.proxy_password || existingProduct.password,
+//         proxyType: "mobile",
+//         status: "active",
+//         modemId: modem._id,
+//         serverId: modem.sourceServer,
+//         portName: portData.portName,
+//         expirationDate:
+//           portData?.PROXY_VALID_BEFORE ||
+//           existingProduct?.expirationDate ||
+//           null,
+//         bandwidthlimin:
+//           portData?.bandlimin ||
+//           existingPort?.bandwidthlimin ||
+//           existingProduct?.bandlimin ||
+//           0,
+//         bandwidthlimout:
+//           portData?.bandlimout ||
+//           existingPort?.bandwidthlimout ||
+//           existingProduct?.bandlimout ||
+//           0,
+//         quotaType:
+//           portData?.QUOTA_TYPE ||
+//           existingPort?.QUOTA_TYPE ||
+//           existingProduct?.QUOTA_TYPE ||
+//           "daily",
+//         bw_quota:
+//           portData?.bw_quota ||
+//           existingPort?.bw_quota ||
+//           existingProduct?.bw_quota ||
+//           0,
+//         ipWhitelist: portData?.white_list || existingProduct?.ipWhitelist || [],
+//         OS:
+//           portData?.OS ||
+//           (portData?.OS === "" ? "" : existingProduct?.OS || ""),
+//         isListed:
+//           req.body?.isListed === "off"
+//             ? false
+//             : req.body?.isListed === "on"
+//             ? true
+//             : existingProduct?.isListed,
+//       };
+
+//       if (existingProduct) {
+//         // Update existing digital product
+//         await digitalProductModel.findByIdAndUpdate(existingProduct._id, {
+//           $set: digitalProductData,
+//         });
+//         if (req.body.isListed === "on") {
+//           const product = await productModel.findById(
+//             existingProduct.productId
+//           );
+//           if (product) {
+//             await productModel.findByIdAndUpdate(existingProduct.productId, {
+//               $set: {
+//                 availablePorts: product.availablePorts + 1,
+//               },
+//             });
+//           }
+//         } else {
+//           const product = await productModel.findById(
+//             existingProduct.productId
+//           );
+//           if (product) {
+//             await productModel.findByIdAndUpdate(existingProduct.productId, {
+//               $set: {
+//                 availablePorts: product.availablePorts - 1,
+//               },
+//             });
+//           }
+//         }
+//       } else {
+//         // Create new digital product
+
+//         const portsResponse = await ProxySDK.listActivePorts(auth);
+//         console.log("ports response");
+//         console.log(portsResponse);
+//         const ports = portsResponse?.data[modem.imei] || [];
+//         console.log("ports");
+//         console.log(ports);
+
+//         let result = ports.find((port) => port.portID === portData.portID);
+
+//         const newDigitalProduct = await digitalProductModel.create({
+//           ...digitalProductData,
+//           result,
+//           bandwidthlimin: server.settings.uploadSpeed,
+//           bandwidthlimout: server.settings.downloadSpeed,
+//           quotaType: server.settings.quotaType,
+//           bw_quota: server.settings.bw_quota,
+//         });
+//         await modemModel.findByIdAndUpdate(modem._id, {
+//           $push: { digitalProducts: newDigitalProduct._id },
+//         });
+//         await serverModel.findByIdAndUpdate(modem.sourceServer, {
+//           $push: { digitalProducts: newDigitalProduct._id },
+//         });
+//       }
+//     }
+
+//     if (applyResult.error) {
+//       return res.json({
+//         message: "Port data stored but settings could not be applied",
+//         data: {
+//           store: storeResult.data,
+//           apply: null,
+//         },
+//         error: applyResult.error,
+//       });
+//     }
+
+//     return res.json({
+//       message: "Port created and settings applied successfully",
+//       data: {
+//         store: storeResult.data,
+//         apply: applyResult.data,
+//       },
+//       error: false,
+//     });
+//   } catch (error) {
+//     console.error("Error creating/updating port:", error);
+//     return res.status(500).json({
+//       message: "Internal Server Error",
+//       data: null,
+//       error: error.message || "Unknown error occurred",
+//     });
+//   }
+// };
+
 const createPort = async (req, res) => {
   try {
     let {
@@ -233,7 +622,6 @@ const createPort = async (req, res) => {
       socks_port,
       proxy_login,
       proxy_password,
-      isListed
     } = req.body;
 
     // Generate unique credentials if not provided
@@ -343,33 +731,199 @@ const createPort = async (req, res) => {
       );
     }
 
+    const modem = await modemModel.findOne({ imei: IMEI });
+
+    if (!modem) {
+      return res
+        .status(404)
+        .json({ message: "Modem not found", data: null, error: true });
+    }
+    const server = await serverModel.findById(modem.sourceServer);
+
+    const auth = {
+      username: server.username,
+      password: server.password,
+      baseURL: server.url,
+    };
+
+    const portData = {
+      portID,
+      IMEI,
+      portName: portID,
+      http_port,
+      socks_port,
+      proxy_login,
+      proxy_password,
+      bandlimin: server?.settings?.uploadSpeed || 0,
+      bandlimout: server?.settings?.downloadSpeed || 0,
+      bw_quota: server?.settings?.bw_quota || 0,
+      QUOTA_TYPE: server?.settings?.quotaType || "daily",
+    };
+
+    if (
+      !portData.IMEI &&
+      !portData.http_port &&
+      !portData.portID &&
+      portData.portName &&
+      portData.proxy_login &&
+      portData.proxy_password &&
+      portData.socks_port
+    ) {
+      return res.status(400).json({
+        message:
+          "portID, IMEI, portName, http_port, socks_port, proxy_login, proxy_password, is required",
+        data: null,
+        error: true,
+      });
+    }
+
+    // Step 1: Store the port data
+    const storeResult = await ProxySDK.storePort(auth, portData);
+
+    if (storeResult.error) {
+      return res.status(500).json({
+        message: storeResult.message || "Failed to store port",
+        data: null,
+        error: storeResult.error,
+      });
+    }
+
+    // Step 2: Apply settings to the port
+    const applyResult = await ProxySDK.applyPortSettings(auth, portData.portID);
+
+    // Instead of updating the modem document with proxies,
+    // find or create a digital product for this port
+    if (modem) {
+      // Extract domain from server URL or use default
+      const domain = server?.url || "example.com";
+
+      // Prepare digital product data
+      const digitalProductData = {
+        portUID: `XenPort_${randomUUID().replace(/-/g, "").slice(0, 5)}`,
+        carrier: modem.modem_details?.provider || "Unknown",
+        portID: portData.portID,
+        ipAddress: domain,
+        portHttp: parseInt(portData.http_port) || portData.http_port,
+        portSocks5: parseInt(portData.socks_port) || portData.socks_port,
+        username: portData.proxy_login || portData.proxy_login,
+        password: portData.proxy_password || portData.proxy_password,
+        proxyType: "mobile",
+        status: "active",
+        modemId: modem._id,
+        serverId: modem.sourceServer,
+        portName: portData.portName,
+        isListed: false,
+      };
+
+      // Create new digital product
+      const portsResponse = await ProxySDK.listActivePorts(auth);
+      const ports = portsResponse?.data[modem.imei] || [];
+
+      let result = ports.find((port) => port.portID === portData.portID);
+
+      const newDigitalProduct = await digitalProductModel.create({
+        ...digitalProductData,
+        bandwidthlimin: server?.settings?.uploadSpeed || 0,
+        bandwidthlimout: server?.settings?.downloadSpeed || 0,
+        bw_quota: server?.settings?.bw_quota || 0,
+        quotaType: server?.settings?.quotaType || "daily",
+        result,
+      });
+      await modemModel.findByIdAndUpdate(modem._id, {
+        $push: { digitalProducts: newDigitalProduct._id },
+      });
+      await serverModel.findByIdAndUpdate(modem.sourceServer, {
+        $push: { digitalProducts: newDigitalProduct._id },
+      });
+    }
+
+    if (applyResult.error) {
+      return res.json({
+        message: "Port data stored but settings could not be applied",
+        data: {
+          store: storeResult.data,
+          apply: null,
+        },
+        error: applyResult.error,
+      });
+    }
+
+    return res.json({
+      message: "Port created and settings applied successfully",
+      data: {
+        store: storeResult.data,
+        apply: applyResult.data,
+      },
+      error: false,
+    });
+  } catch (error) {
+    console.error("Error creating/updating port:", error);
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
+  }
+};
+
+const toggleIslisted = async (req, res) => {
+  try {
+    let { portID, isListed } = req.body;
+
     // Check if a digital product already exists for this port
     let existingProduct = await digitalProductModel.findOne({
       portID: portID,
     });
 
-    if (existingProduct) {
-      console.log(existingProduct.portID === portID)
-      console.log(existingProduct.portHttp.toString() === http_port.toString())
-      console.log(existingProduct.portSocks5.toString() === socks_port.toString())
-      console.log(existingProduct.username === proxy_login)
-      console.log(existingProduct.password === proxy_password)
-      if (existingProduct.portID === portID &&
-        existingProduct.portHttp.toString() === http_port.toString() &&
-        existingProduct.portSocks5.toString() === socks_port.toString() &&
-        existingProduct.username === proxy_login &&
-        existingProduct.password === proxy_password) {
-        existingProduct.isListed = isListed === "on";
-        existingProduct = await existingProduct.save()
-        return res.json({
-          message: "Port Updated",
-          data: existingProduct,
-          error: false,
-        });
-      }
+    if (!existingProduct) {
+      return res.status(404).json({
+        message: "Port not found",
+        data: null,
+        error: true,
+      });
     }
 
-    const setting = await settingModel.findOne({});
+    existingProduct.isListed = isListed;
+    existingProduct = await existingProduct.save();
+    return res.json({
+      message: "Port isListed toggled successfully",
+      data: existingProduct,
+      error: false,
+    });
+  } catch (error) {
+    console.error("Error updating port:", error);
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
+  }
+};
+
+const updatePort = async (req, res) => {
+  try {
+    let {
+      portID,
+      IMEI,
+      // portName,
+      http_port,
+      socks_port,
+      proxy_login,
+      proxy_password,
+    } = req.body;
+
+    // Check if a digital product already exists for this port
+    let existingProduct = await digitalProductModel.findOne({
+      portID: portID,
+    });
+
+    if (!existingProduct) {
+      return res.status(404).json({
+        message: "Port not found",
+        data: null,
+        error: true,
+      });
+    }
 
     const modem = await modemModel.findOne({ imei: IMEI });
 
@@ -399,33 +953,6 @@ const createPort = async (req, res) => {
       proxy_login,
       proxy_password,
       PROXY_VALID_BEFORE: req.body?.PROXY_VALID_BEFORE || null,
-      bandlimin:
-        req.body?.bandlimin ||
-        server?.settings?.uploadSpeed ||
-        existingProduct?.bandlimin ||
-        setting.defaultSettings.downloadLimit ||
-        0,
-      bandlimout:
-        req.body?.bandlimout ||
-        server?.settings?.downloadSpeed ||
-        existingProduct?.bandlimout ||
-        setting.defaultSettings.uploadLimit ||
-        0,
-      QUOTA_TYPE:
-        req.body?.QUOTA_TYPE ||
-        server?.settings?.quotaType ||
-        existingProduct?.quotaType ||
-        setting.defaultSettings.quotaType ||
-        "daily",
-      bw_quota:
-        req.body?.bw_quota ||
-        server?.settings?.bw_quota ||
-        existingProduct?.bw_quota ||
-        setting.defaultSettings.quota ||
-        0,
-      OS:
-        req.body?.OS || (req.body?.OS === "" ? "" : existingProduct?.OS || ""),
-      white_list: req.body?.white_list || [],
     };
 
     if (
@@ -447,9 +974,6 @@ const createPort = async (req, res) => {
 
     // Step 1: Store the port data
     const storeResult = await ProxySDK.storePort(auth, portData);
-    console.log("store result")
-    console.log(storeResult)
-
 
     if (storeResult.error) {
       return res.status(500).json({
@@ -461,124 +985,6 @@ const createPort = async (req, res) => {
 
     // Step 2: Apply settings to the port
     const applyResult = await ProxySDK.applyPortSettings(auth, portData.portID);
-    console.log("apply result")
-    console.log(applyResult)
-
-    // Instead of updating the modem document with proxies,
-    // find or create a digital product for this port
-    if (modem) {
-      // Extract domain from server URL or use default
-      const domain = server?.url || "example.com";
-
-      // Prepare digital product data
-      const digitalProductData = {
-        portUID:
-          existingProduct?.portUID ||
-          `XenPort_${randomUUID().replace(/-/g, "").slice(0, 5)}`,
-        carrier: modem.modem_details?.provider || "Unknown",
-        portID: portData.portID,
-        ipAddress: domain,
-        portHttp: parseInt(portData.http_port) || existingProduct.portHttp,
-        portSocks5: parseInt(portData.socks_port) || existingProduct.portSocks5,
-        username: portData.proxy_login || existingProduct.username,
-        password: portData.proxy_password || existingProduct.password,
-        proxyType: "mobile",
-        status: "active",
-        modemId: modem._id,
-        serverId: modem.sourceServer,
-        portName: portData.portName,
-        expirationDate:
-          portData?.PROXY_VALID_BEFORE ||
-          existingProduct?.expirationDate ||
-          null,
-        bandwidthlimin:
-          portData?.bandlimin ||
-          existingPort?.bandwidthlimin ||
-          existingProduct?.bandlimin ||
-          0,
-        bandwidthlimout:
-          portData?.bandlimout ||
-          existingPort?.bandwidthlimout ||
-          existingProduct?.bandlimout ||
-          0,
-        quotaType:
-          portData?.QUOTA_TYPE ||
-          existingPort?.QUOTA_TYPE ||
-          existingProduct?.QUOTA_TYPE ||
-          "daily",
-        bw_quota:
-          portData?.bw_quota ||
-          existingPort?.bw_quota ||
-          existingProduct?.bw_quota ||
-          0,
-        ipWhitelist: portData?.white_list || existingProduct?.ipWhitelist || [],
-        OS:
-          portData?.OS ||
-          (portData?.OS === "" ? "" : existingProduct?.OS || ""),
-        isListed:
-          req.body?.isListed === "off"
-            ? false
-            : req.body?.isListed === "on"
-              ? true
-              : existingProduct?.isListed,
-      };
-
-      if (existingProduct) {
-        // Update existing digital product
-        await digitalProductModel.findByIdAndUpdate(existingProduct._id, {
-          $set: digitalProductData,
-        });
-        if (req.body.isListed === "on") {
-          const product = await productModel.findById(
-            existingProduct.productId
-          );
-          if (product) {
-            await productModel.findByIdAndUpdate(existingProduct.productId, {
-              $set: {
-                availablePorts: product.availablePorts + 1,
-              },
-            });
-          }
-        } else {
-          const product = await productModel.findById(
-            existingProduct.productId
-          );
-          if (product) {
-            await productModel.findByIdAndUpdate(existingProduct.productId, {
-              $set: {
-                availablePorts: product.availablePorts - 1,
-              },
-            });
-          }
-        }
-      } else {
-        // Create new digital product
-
-        const portsResponse = await ProxySDK.listActivePorts(auth);
-        console.log("ports response")
-        console.log(portsResponse)
-        const ports = portsResponse?.data[modem.imei] || [];
-        console.log("ports")
-        console.log(ports)
-
-        let result = ports.find((port) => port.portID === portData.portID);
-
-        const newDigitalProduct = await digitalProductModel.create({
-          ...digitalProductData,
-          result,
-          bandwidthlimin: server.settings.uploadSpeed,
-          bandwidthlimout: server.settings.downloadSpeed,
-          quotaType: server.settings.quotaType,
-          bw_quota: server.settings.bw_quota,
-        });
-        await modemModel.findByIdAndUpdate(modem._id, {
-          $push: { digitalProducts: newDigitalProduct._id },
-        });
-        await serverModel.findByIdAndUpdate(modem.sourceServer, {
-          $push: { digitalProducts: newDigitalProduct._id },
-        });
-      }
-    }
 
     if (applyResult.error) {
       return res.json({
@@ -588,6 +994,176 @@ const createPort = async (req, res) => {
           apply: null,
         },
         error: applyResult.error,
+      });
+    }
+
+    // Instead of updating the modem document with proxies,
+    // find or create a digital product for this port
+    if (modem) {
+      // Extract domain from server URL or use default
+      const domain = server?.url || "example.com";
+
+      // Prepare digital product data
+      const digitalProductData = {
+        portID: portData.portID,
+        ipAddress: domain,
+        portHttp: parseInt(portData.http_port),
+        portSocks5: parseInt(portData.socks_port),
+        username: portData.proxy_login,
+        password: portData.proxy_password,
+        proxyType: "mobile",
+
+        modemId: modem._id,
+        serverId: modem.sourceServer,
+        portName: portData.portName,
+        expirationDate: portData?.PROXY_VALID_BEFORE || null,
+      };
+
+      // Update existing digital product
+      await digitalProductModel.findByIdAndUpdate(existingProduct._id, {
+        $set: digitalProductData,
+      });
+      if (req.body.isListed === "on") {
+        const product = await productModel.findById(existingProduct.productId);
+        if (product) {
+          await productModel.findByIdAndUpdate(existingProduct.productId, {
+            $set: {
+              availablePorts: product.availablePorts + 1,
+            },
+          });
+        }
+      } else {
+        const product = await productModel.findById(existingProduct.productId);
+        if (product) {
+          await productModel.findByIdAndUpdate(existingProduct.productId, {
+            $set: {
+              availablePorts: product.availablePorts - 1,
+            },
+          });
+        }
+      }
+    }
+
+    return res.json({
+      message: "Port created and settings applied successfully",
+      data: existingProduct,
+      error: false,
+    });
+  } catch (error) {
+    console.error("Error creating/updating port:", error);
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
+  }
+};
+
+const updatePortBandwidth = async (req, res) => {
+  try {
+    let {
+      portID,
+      IMEI,
+      // portName,
+      http_port,
+      socks_port,
+      proxy_login,
+      proxy_password,
+    } = req.body;
+
+    const modem = await modemModel.findOne({ imei: IMEI });
+
+    if (!modem) {
+      return res
+        .status(404)
+        .json({ message: "Modem not found", data: null, error: true });
+    }
+    const server = await serverModel.findById(modem.sourceServer);
+
+    const auth = {
+      username: server.username,
+      password: server.password,
+      baseURL: server.url,
+    };
+
+    const existingPort = await digitalProductModel.findOne({
+      portID,
+    });
+
+    const portData = {
+      portID,
+      IMEI,
+      portName: portID,
+      http_port,
+      socks_port,
+      proxy_login,
+      proxy_password,
+      bandlimin: req.body?.bandlimin || 0,
+      bandlimout: req.body?.bandlimout || 0,
+      QUOTA_TYPE: req.body?.QUOTA_TYPE || "daily",
+      bw_quota: req.body?.bw_quota || 0,
+      OS: req.body?.OS || "",
+      white_list: req.body?.white_list || [],
+    };
+
+    // if (
+    //   !portData.IMEI &&
+    //   !portData.http_port &&
+    //   !portData.portID &&
+    //   portData.portName &&
+    //   portData.proxy_login &&
+    //   portData.proxy_password &&
+    //   portData.socks_port
+    // ) {
+    //   return res.status(400).json({
+    //     message:
+    //       "portID, IMEI, portName, http_port, socks_port, proxy_login, proxy_password, is required",
+    //     data: null,
+    //     error: true,
+    //   });
+    // }
+
+    // Step 1: Store the port data
+    const storeResult = await ProxySDK.storePort(auth, portData);
+    console.log("store result");
+    console.log(storeResult);
+
+    if (storeResult.error) {
+      return res.status(500).json({
+        message: storeResult.message || "Failed to store port",
+        data: null,
+        error: storeResult.error,
+      });
+    }
+
+    // Step 2: Apply settings to the port
+    const applyResult = await ProxySDK.applyPortSettings(auth, portData.portID);
+    console.log("apply result");
+    console.log(applyResult);
+    if (applyResult.error) {
+      return res.status(500).json({
+        message: applyResult.message || "Failed to apply port settings",
+        data: null,
+        error: applyResult.error,
+      });
+    }
+
+    // Instead of updating the modem document with proxies,
+    // find or create a digital product for this port
+    if (modem) {
+      // Prepare digital product data
+      const digitalProductData = {
+        bandwidthlimin: portData?.bandlimin || 0,
+        bandwidthlimout: portData?.bandlimout || 0,
+        quotaType: portData?.QUOTA_TYPE || "daily",
+        bw_quota: portData?.bw_quota || 0,
+        ipWhitelist: portData?.white_list || [],
+        OS: portData?.OS,
+      };
+
+      // Update existing digital product
+      await digitalProductModel.findByIdAndUpdate(existingPort._id, {
+        $set: digitalProductData,
       });
     }
 
@@ -867,6 +1443,8 @@ const assignPorts = async (req, res) => {
       if (digitalProduct) {
         digitalProduct.userId = null;
         digitalProduct.expiry = null;
+        digitalProduct.rotationEnabled = false;
+        digitalProduct.rotationIntervalMinutes = 0;
         await digitalProduct.save();
       }
 
@@ -911,10 +1489,10 @@ const getAssignPorts = async (req, res) => {
             port,
             assignedTo: user
               ? {
-                _id: user._id,
-                fullName: user.fullName,
-                email: user.email,
-              }
+                  _id: user._id,
+                  fullName: user.fullName,
+                  email: user.email,
+                }
               : null,
           },
           error: false,
@@ -1002,6 +1580,14 @@ const archievePort = async (req, res) => {
     port.isArchived = archieved;
     await port.save();
 
+    if (!archieved) {
+      const modem = await modemModel.findById(port.modemId);
+      if (modem) {
+        modem.isArchived = false;
+        await modem.save();
+      }
+    }
+
     return res.json({
       message: "Port archived successfully",
       data: port,
@@ -1019,7 +1605,10 @@ const archievePort = async (req, res) => {
 
 module.exports = {
   createPort,
+  updatePort,
+  updatePortBandwidth,
   resetIP,
+  toggleIslisted,
   assignPorts,
   getAssignPorts,
   deletePort,

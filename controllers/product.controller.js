@@ -2,6 +2,7 @@ const jwt = require("jsonwebtoken");
 const Product = require("../models/product.model.js");
 const digitalProductModel = require("../models/digital.product.model.js");
 const User = require("../models/user.model.js");
+const serverModel = require("../models/server.model.js");
 
 const authenticateUser = async (req, res) => {
   try {
@@ -32,6 +33,33 @@ const getProducts = async (req, res) => {
     const products = await Product.find({ status: "active" }).populate(
       "assignedServers"
     );
+
+    let availablePorts = 0;
+    let totalPorts = 0;
+
+    const assignedServers = products?.map(async (product) => {
+      product.assignedServers?.map(async (serverId) => {
+        const server = await serverModel
+          .findById(serverId)
+          .populate("digitalProducts");
+        availablePorts += server?.digitalProducts?.filter(
+          (product) =>
+            product.isListed && product.userId === null && !product.isArchived
+        ).length;
+        product.availablePortsId = server?.digitalProducts
+          .filter(
+            (product) =>
+              product.isListed && product.userId === null && !product.isArchived
+          )
+          .map((product) => product._id);
+        totalPorts += server?.digitalProducts?.length;
+        product.availablePorts = availablePorts;
+        product.totalPorts = totalPorts;
+        await product.save();
+      });
+    });
+
+    await Promise.all(assignedServers);
 
     const allProducts = [];
 

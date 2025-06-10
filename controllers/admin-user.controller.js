@@ -360,8 +360,6 @@ const updateUser = async (req, res) => {
       updateData.fullName = updateBody.name;
     }
 
-    console.log(updateBody);
-
     // Copy other fields
     if (updateBody.email) updateData.email = updateBody.email;
     if (updateBody.role) {
@@ -382,6 +380,7 @@ const updateUser = async (req, res) => {
         userId: userId,
         amount: updateBody.balanceAdjustment,
         type: `Manual Adjustment`,
+        adjustmentType: updateBody.adjustmentType,
         notes: updateBody.creditNotes,
         currency: "USD",
       });

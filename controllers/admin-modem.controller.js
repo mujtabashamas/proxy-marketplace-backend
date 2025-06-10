@@ -149,7 +149,7 @@ const resetByUsb = async (req, res) => {
         );
     }
 
-    const modem = await modemModel.findOne({ imei: imei });
+    const modem = await modemModel.findOne(imei);
     if (!modem) {
       return res
         .status(404)

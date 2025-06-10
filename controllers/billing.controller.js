@@ -13,13 +13,11 @@ const getUserBalance = async (req, res) => {
   try {
     const user = req.user;
     if (!user) {
-      return res
-        .status(404)
-        .json({
-          message: "User not found",
-          data: null,
-          error: "USER_NOT_FOUND",
-        });
+      return res.status(404).json({
+        message: "User not found",
+        data: null,
+        error: "USER_NOT_FOUND",
+      });
     }
 
     // Balance should be in Whole Number
@@ -160,13 +158,11 @@ const deposits = async (req, res) => {
     // Optional: Check if user still exists in DB
     const userExists = req.user;
     if (!userExists) {
-      return res
-        .status(404)
-        .json({
-          message: "User not found",
-          data: null,
-          error: "USER_NOT_FOUND",
-        });
+      return res.status(404).json({
+        message: "User not found",
+        data: null,
+        error: "USER_NOT_FOUND",
+      });
     }
 
     // --- 3. Fetch Finished Payments (Deposits) ---
@@ -175,7 +171,10 @@ const deposits = async (req, res) => {
       status: { $in: ["finished", "waiting"] }, // Filter by status 'finished'
     }).sort({ createdAt: -1 }); // Sort by newest first
     // --- Fetch Transactions ---
-    const transactions = await Transaction.find({ userId: userId })
+    const transactions = await Transaction.find({
+      type: { $ne: "Manual Adjustment" },
+      userId: userId,
+    })
       .sort({ createdAt: -1 })
       .populate("productId");
     // .select("-result -userId -amount -currency"); // Select fields to return, exclude sensitive/internal ones

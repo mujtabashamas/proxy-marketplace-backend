@@ -13,6 +13,7 @@ const productModel = require("../models/product.model");
 const settingModel = require("../models/setting.model");
 const ProxySDK = require("../proxy-sdk");
 const SALT_ROUNDS = 10;
+const Payment = require("../models/payment.model");
 
 const getAnalytics = async (req, res) => {
   try {
@@ -43,7 +44,7 @@ const getAnalytics = async (req, res) => {
       {
         $group: {
           _id: null,
-          totalRevenue: { $sum: "$result.amount_received" },
+          totalRevenue: { $sum: "$result.price_amount" },
         },
       }, // Sum the 'amount' field
     ]);
@@ -63,6 +64,16 @@ const getAnalytics = async (req, res) => {
       totalRevenue,
     };
 
+    console.log("analyticsData");
+    console.log(analyticsData);
+
+    const payments = await Payment.find({
+      status: { $in: ["finished"] },
+    });
+
+    console.log("payments");
+    console.log(payments);
+
     const transactions = await transactionModel.find({
       type: { $ne: "Manual Adjustment" },
     });
@@ -72,6 +83,7 @@ const getAnalytics = async (req, res) => {
       message: "Admin analytics fetched successfully",
       data: {
         analyticsData,
+        payments,
         transactions,
         users,
       },
@@ -156,21 +168,17 @@ const getPayment = async (req, res) => {
     console.error("Error fetching payments:", error);
     if (error.kind === "ObjectId") {
       // Catch invalid ObjectId from populate or filter
-      return res
-        .status(400)
-        .json({
-          message: "Invalid ID format provided",
-          data: null,
-          error: true,
-        });
-    }
-    return res
-      .status(500)
-      .json({
-        message: "Internal Server Error",
+      return res.status(400).json({
+        message: "Invalid ID format provided",
         data: null,
-        error: error.message || error,
+        error: true,
       });
+    }
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || error,
+    });
   }
 };
 
@@ -230,7 +238,7 @@ const getTransactions = async (req, res) => {
     const { page, limit, status, type, userId } = req.query;
 
     // Build the query
-    const query = {};
+    const query = { type: { $ne: "Manual Adjustment" } };
     if (status) query.status = status;
     if (type) query.type = type;
     if (userId) query.userId = userId;
@@ -269,13 +277,69 @@ const getTransactions = async (req, res) => {
     });
   } catch (error) {
     console.error("Error fetching transactions:", error);
-    return res
-      .status(500)
-      .json({
-        message: "Failed to fetch transactions",
-        data: null,
-        error: true,
-      });
+    return res.status(500).json({
+      message: "Failed to fetch transactions",
+      data: null,
+      error: true,
+    });
+  }
+};
+
+const getAdjustment = async (req, res) => {
+  try {
+    // Get query parameters
+    const { page, limit, status, type, userId } = req.query;
+
+    console.log("type");
+    console.log(type);
+    // Build the query
+    const query = { type: "Manual Adjustment" };
+    if (status) query.status = status;
+    if (type) query.adjustmentType = type;
+    if (userId) query.userId = userId;
+
+    console.log("query");
+    console.log(query);
+
+    // Calculate pagination
+    const skip = (page - 1) * limit;
+
+    // Fetch transactions with pagination and populate user and product details
+    const transactions = await transactionModel
+      .find(query)
+      .populate("userId", "fullName email")
+      // .populate("productId", "name")
+      // .populate("digitalProductId", "portName")
+      // .populate("serverId", "name")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean();
+
+    // Get total count for pagination
+    const total = await transactionModel.countDocuments(query);
+    const totalPages = Math.ceil(total / limit);
+
+    return res.json({
+      message: "Transactions fetched successfully",
+      error: false,
+      data: transactions,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    });
+  } catch (error) {
+    console.error("Error fetching transactions:", error);
+    return res.status(500).json({
+      message: "Failed to fetch transactions",
+      data: null,
+      error: true,
+    });
   }
 };
 
@@ -349,21 +413,17 @@ const getTransfer = async (req, res) => {
     console.error("Error fetching transfers:", error);
     if (error.kind === "ObjectId") {
       // Catch invalid ObjectId from populate or filter
-      return res
-        .status(400)
-        .json({
-          message: "Invalid ID format provided",
-          data: null,
-          error: true,
-        });
-    }
-    return res
-      .status(500)
-      .json({
-        message: "Internal Server Error",
+      return res.status(400).json({
+        message: "Invalid ID format provided",
         data: null,
-        error: error.message || error,
+        error: true,
       });
+    }
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || error,
+    });
   }
 };
 
@@ -374,4 +434,5 @@ module.exports = {
   updateSetting,
   getTransactions,
   getTransfer,
+  getAdjustment,
 };

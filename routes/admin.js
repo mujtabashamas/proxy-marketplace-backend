@@ -8,6 +8,7 @@ const {
   updateSetting,
   getTransactions,
   getTransfer,
+  getAdjustment,
 } = require("../controllers/admin.controller.js");
 
 const {
@@ -21,7 +22,10 @@ const {
 
 const {
   createPort,
+  updatePort,
+  updatePortBandwidth,
   resetIP,
+  toggleIslisted,
   assignPorts,
   getAssignPorts,
   deletePort,
@@ -81,11 +85,14 @@ router.get("/payment", adminAuth, getPayment);
 
 router.get("/port", adminAuth, getPortInfo);
 router.post("/port", adminAuth, createPort);
+router.put("/port", adminAuth, updatePort);
+router.put("/port/bandwidth", adminAuth, updatePortBandwidth);
 router.delete("/port", adminAuth, deletePort);
 router.post("/port/reset-ip", adminAuth, resetIP);
 router.post("/port/assign", adminAuth, assignPorts);
 router.get("/port/assign", adminAuth, getAssignPorts);
 router.post("/port/archieve", adminAuth, archievePort);
+router.post("/port/toggle-islisted", adminAuth, toggleIslisted);
 
 router.post("/product", adminAuth, createProduct);
 router.get("/product", adminAuth, getProducts);
@@ -105,6 +112,7 @@ router.get("/setting", adminAuth, getSetting);
 router.patch("/setting", adminAuth, updateSetting);
 
 router.get("/transaction", adminAuth, getTransactions);
+router.get("/adjustment", adminAuth, getAdjustment);
 
 router.get("/transfer", adminAuth, getTransfer);
 
