@@ -285,11 +285,33 @@ const archieveModem = async (req, res) => {
     modem.isArchived = archieved;
     await modem.save();
 
+    const server = await serverModel.findById(modem.sourceServer);
+    const updateProduct = await productModel.findById(server?.productId);
+
+    let availablePorts = [];
     const ports = await digitalProductModel.find({ modemId: modemID });
     ports.forEach(async (port) => {
       port.isArchived = archieved;
+      if (port.isListed && port.userId === null) {
+        availablePorts.push(port);
+      }
       await port.save();
     });
+
+    if (updateProduct) {
+      if (!archieved) {
+        updateProduct.availablePortsId.push(
+          ...availablePorts.map((port) => port._id)
+        );
+        updateProduct.availablePorts += availablePorts.length;
+      } else {
+        updateProduct.availablePortsId.pull(
+          ...availablePorts.map((port) => port._id)
+        );
+        updateProduct.availablePorts -= availablePorts.length;
+      }
+      await updateProduct.save();
+    }
 
     return res.status(200).json({
       message: "Modem archived successfully",
@@ -298,6 +320,55 @@ const archieveModem = async (req, res) => {
     });
   } catch (error) {
     console.error("Error archiving modem:", error);
+    return res.status(500).json({
+      message: "Internal Server Error",
+      data: null,
+      error: error.message || "Unknown error occurred",
+    });
+  }
+};
+
+const selectedModemArchieve = async (req, res) => {
+  try {
+    const { modemIDs, archieved } = req.body;
+
+    if (modemIDs.length === 0) {
+      return res.status(400).json({
+        message: "Select atleast one modem",
+        data: null,
+        error: true,
+      });
+    }
+
+    const modems = await modemModel.find({ _id: { $in: modemIDs } });
+
+    if (modems.length === 0) {
+      return res.status(404).json({
+        message: "Modems not found",
+        data: null,
+        error: true,
+      });
+    }
+
+    modems.forEach(async (modem) => {
+      modem.isArchived = archieved;
+      const digitalProducts = await digitalProductModel.find({
+        modemId: modem._id,
+      });
+      digitalProducts.forEach(async (digitalProduct) => {
+        digitalProduct.isArchived = archieved;
+        await digitalProduct.save();
+      });
+      await modem.save();
+    });
+
+    return res.status(200).json({
+      message: "Modems archived successfully",
+      data: modems,
+      error: false,
+    });
+  } catch (error) {
+    console.error("Error archiving modems:", error);
     return res.status(500).json({
       message: "Internal Server Error",
       data: null,
@@ -401,4 +472,5 @@ module.exports = {
   rebootModem,
   archieveModem,
   applySettings,
+  selectedModemArchieve,
 };

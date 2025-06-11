@@ -18,6 +18,7 @@ const {
   rebootModem,
   archieveModem,
   applySettings,
+  selectedModemArchieve,
 } = require("../controllers/admin-modem.controller.js");
 
 const {
@@ -31,6 +32,7 @@ const {
   deletePort,
   archievePort,
   getPortInfo,
+  selectedPortArchieve,
 } = require("../controllers/admin-port.controller.js");
 
 const {
@@ -80,6 +82,7 @@ router.post("/modem/reset-by-usb", adminAuth, resetByUsb);
 router.post("/modem/reboot", adminAuth, rebootModem);
 router.post("/modem/archieve", adminAuth, archieveModem);
 router.post("/modem/apply-settings", adminAuth, applySettings);
+router.post("/modem/archieve-selected", adminAuth, selectedModemArchieve);
 
 router.get("/payment", adminAuth, getPayment);
 
@@ -93,6 +96,7 @@ router.post("/port/assign", adminAuth, assignPorts);
 router.get("/port/assign", adminAuth, getAssignPorts);
 router.post("/port/archieve", adminAuth, archievePort);
 router.post("/port/toggle-islisted", adminAuth, toggleIslisted);
+router.post("/port/archieve-selected", adminAuth, selectedPortArchieve);
 
 router.post("/product", adminAuth, createProduct);
 router.get("/product", adminAuth, getProducts);

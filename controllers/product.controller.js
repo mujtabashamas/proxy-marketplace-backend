@@ -63,7 +63,7 @@ const getProducts = async (req, res) => {
 
     const allProducts = [];
 
-    // First, get all unique port IDs from all products
+    // // First, get all unique port IDs from all products
     const allPortIds = [
       ...new Set(products.flatMap((p) => p.availablePortsId)),
     ];
@@ -92,6 +92,15 @@ const getProducts = async (req, res) => {
 
       const availableModemsList = Array.from(uniqueModemIds);
 
+      user.assignedModems.map((modemId) => {
+        if (
+          availableModemsList
+            .map((modem) => modem.toString())
+            .includes(modemId.toString())
+        ) {
+          availableModemsList.splice(availableModemsList.indexOf(modemId), 1);
+        }
+      });
       console.log("availableModemsList", availableModemsList);
 
       allProducts.push({

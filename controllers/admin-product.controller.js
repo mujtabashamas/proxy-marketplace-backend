@@ -305,6 +305,13 @@ const createProduct = async (req, res) => {
     let availablePorts = 0;
     let totalPorts = 0;
 
+    if (body.assignedServers.length === 0) {
+      return res.status(400).json({
+        data: null,
+        error: true,
+        message: "Product must have at least one server",
+      });
+    }
     const assignedServers = body.assignedServers.map(async (serverId) => {
       const server = await serverModel
         .findById(serverId)
@@ -474,7 +481,17 @@ const updateProduct = async (request, res) => {
     let totalPorts = 0;
     const availablePortsIds = [];
 
-    const currentProduct = await productModel.findById(id);
+    if (body.assignedServers.length === 0) {
+      return res.status(400).json({
+        data: null,
+        error: true,
+        message: "Product must have at least one server",
+      });
+    }
+
+    const currentProduct = await productModel
+      .findById(id)
+      .populate("assignedPorts.portId");
     if (!currentProduct) {
       return res.status(404).json({
         data: null,
@@ -482,9 +499,39 @@ const updateProduct = async (request, res) => {
         message: "Product not found",
       });
     }
-    const servers = await serverModel.find({ productId: id });
+
+    let assignedPortsServers = [];
+
+    currentProduct.assignedPorts.forEach((port) => {
+      assignedPortsServers.push(port.portId.serverId);
+    });
+
+    // Convert ObjectIds to strings
+    const portIds = assignedPortsServers.map((id) => id.toString());
+
+    // Check if all portIds exist in assignedServers
+    const allExist = portIds.every((id) => body.assignedServers.includes(id));
+
+    if (!allExist) {
+      return res.status(400).json({
+        data: null,
+        error: true,
+        message: "Can not remove assigned ports server from product",
+      });
+    }
+
+    console.log("assignedPortsServers", assignedPortsServers);
+
+    const servers = await serverModel
+      .find({ productId: id })
+      .populate("digitalProducts");
+
     servers.forEach(async (server) => {
       server.productId = null;
+      server.digitalProducts.forEach(async (digitalProduct) => {
+        digitalProduct.productId = null;
+        await digitalProduct.save();
+      });
       await server.save();
     });
 
@@ -553,13 +600,29 @@ const deleteProduct = async (request, res) => {
   try {
     const { id } = request.params;
 
-    const product = await productModel.findByIdAndDelete(id);
+    const product = await productModel.findById(id);
+    const servers = await serverModel.find({ productId: id });
 
     if (!product) {
       return res
         .status(404)
         .json({ data: null, error: true, message: "Product not found" });
     }
+
+    for (const server of servers) {
+      server.productId = null;
+      await server.save();
+    }
+
+    if (product.assignedPorts.length > 0) {
+      return res.status(400).json({
+        data: null,
+        error: true,
+        message: "Product has assigned ports",
+      });
+    }
+
+    await productModel.findByIdAndDelete(id);
 
     return res.json({
       data: null,

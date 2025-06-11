@@ -263,6 +263,7 @@ const deleteServer = async (req, res) => {
     const product = await productModel.findOne({
       assignedServers: { $in: id },
     });
+
     if (product) {
       if (product.status === "active") {
         return res.status(400).json({
@@ -273,18 +274,30 @@ const deleteServer = async (req, res) => {
       }
     }
 
-    // Delete all modems linked to this server
-    if (Array.isArray(server.modems) && server.modems.length > 0) {
-      await modemModel.deleteMany({ _id: { $in: server.modems } });
-    }
     // Delete all digital products linked to this server
     if (
       Array.isArray(server.digitalProducts) &&
       server.digitalProducts.length > 0
     ) {
+      if (product) {
+        product.assignedServers?.pull(id);
+        server.digitalProducts.forEach((digitalProduct) => {
+          if (product.availablePortsId.includes(digitalProduct)) {
+            product.availablePortsId.pull(digitalProduct);
+            product.availablePorts -= 1;
+            product.totalPorts -= 1;
+          }
+        });
+        await product.save();
+      }
       await digitalProductModel.deleteMany({
         _id: { $in: server.digitalProducts },
       });
+    }
+
+    // Delete all modems linked to this server
+    if (Array.isArray(server.modems) && server.modems.length > 0) {
+      await modemModel.deleteMany({ _id: { $in: server.modems } });
     }
 
     // Finally, delete the server itself
