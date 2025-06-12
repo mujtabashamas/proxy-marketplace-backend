@@ -274,7 +274,21 @@ const archieveModem = async (req, res) => {
         .json({ message: "Modem ID is required", data: null, error: true });
     }
 
-    const modem = await modemModel.findById(modemID);
+    const modem = await modemModel
+      .findById(modemID)
+      .populate("digitalProducts");
+
+    if (archieved) {
+      modem.digitalProducts.forEach((port) => {
+        if (port.userId !== null) {
+          return res.status(400).json({
+            message: "modem has assigned ports",
+            data: null,
+            error: true,
+          });
+        }
+      });
+    }
 
     if (!modem) {
       return res

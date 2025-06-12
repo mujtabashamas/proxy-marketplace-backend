@@ -15,6 +15,7 @@ const modemSchema = new mongoose.Schema(
       ref: "DigitalProduct",
       default: [],
     },
+    status: { type: String, default: "active" },
     isArchived: { type: Boolean, default: false },
   },
   { timestamps: true }

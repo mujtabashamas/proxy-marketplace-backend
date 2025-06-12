@@ -35,7 +35,6 @@ const DigitalProductSchema = new Schema({
   ipWhitelist: [{ type: String }], // list of whitelisted IPs
   status: {
     type: String,
-    enum: ["active", "expired", "suspended"],
     default: "active",
   },
   ipResetTime: { type: Date },

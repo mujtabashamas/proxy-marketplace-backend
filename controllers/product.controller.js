@@ -101,7 +101,10 @@ const getProducts = async (req, res) => {
           availableModemsList.splice(availableModemsList.indexOf(modemId), 1);
         }
       });
-      console.log("availableModemsList", availableModemsList);
+
+      if (availableModemsList.length === 0) {
+        continue;
+      }
 
       allProducts.push({
         product,

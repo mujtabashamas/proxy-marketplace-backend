@@ -346,9 +346,7 @@ async function syncServerAll(server) {
             modemId: modemDoc._id,
           });
           for (const portDoc of portsDocs) {
-            console.log(`[syncServerAll] Missing port: ${portDoc.portID}`);
             if (!modemPorts.find((port) => port.portID === portDoc.portID)) {
-              console.log(`[syncServerAll] Deleting port: ${portDoc.portID}`);
               await digitalProductModel.deleteOne({ _id: portDoc._id });
               await modemModel.findByIdAndUpdate(modemDoc._id, {
                 $pull: { digitalProducts: portDoc._id },
@@ -436,19 +434,27 @@ async function syncServerCron(server) {
     const modemDocs = await modemModel.find({ sourceServer: server._id });
     for (const modemDoc of modemDocs) {
       if (!modems.find((modem) => modem.modem_details.IMEI === modemDoc.imei)) {
-        let digitalProducts = await digitalProductModel.find({
-          modemId: modemDoc._id,
+        // let digitalProducts = await digitalProductModel.find({
+        //   modemId: modemDoc._id,
+        // });
+        // for (const digitalProduct of digitalProducts) {
+        //   await digitalProductModel.deleteOne({ _id: digitalProduct._id });
+        //   await serverModel.findByIdAndUpdate(server._id, {
+        //     $pull: { digitalProducts: digitalProduct._id },
+        //   });
+        // }
+        // await modemModel.deleteOne({ _id: modemDoc._id });
+        // await serverModel.findByIdAndUpdate(server._id, {
+        //   $pull: { modems: modemDoc._id },
+        // });
+
+        await modemModel.findByIdAndUpdate(modemDoc._id, {
+          $set: { status: "Review", isArchived: true },
         });
-        for (const digitalProduct of digitalProducts) {
-          await digitalProductModel.deleteOne({ _id: digitalProduct._id });
-          await serverModel.findByIdAndUpdate(server._id, {
-            $pull: { digitalProducts: digitalProduct._id },
-          });
-        }
-        await modemModel.deleteOne({ _id: modemDoc._id });
-        await serverModel.findByIdAndUpdate(server._id, {
-          $pull: { modems: modemDoc._id },
-        });
+        await digitalProductModel.updateMany(
+          { modemId: modemDoc._id },
+          { $set: { status: "Review", isArchived: true } }
+        );
       }
     }
 
@@ -624,27 +630,30 @@ async function syncServerCron(server) {
           });
           for (const portDoc of portsDocs) {
             if (!modemPorts.find((port) => port.portID === portDoc.portID)) {
-              const portdata = {
-                portID: portDoc.portID,
-                IMEI: imei,
-                portName: portDoc.portID,
-                http_port: portDoc.portHttp,
-                socks_port: portDoc.portSocks5,
-                proxy_login: portDoc.username,
-                proxy_password: portDoc.password,
-                PROXY_VALID_BEFORE: null,
-                bandlimin: portDoc.bandlimin || 0,
-                bandlimout: portDoc.bandlimout || 0,
-                QUOTA_TYPE: portDoc.quotaType || "daily",
-                bw_quota: portDoc.bw_quota || 0,
-                OS: portDoc.OS,
-                white_list: portDoc.ipWhitelist,
-              };
-              const store = await ProxySDK.storePort(auth, portdata);
-              const apply = await ProxySDK.applyPortSettings(
-                auth,
-                portDoc.portID
-              );
+              await digitalProductModel.findByIdAndUpdate(portDoc._id, {
+                $set: { status: "Review", isArchived: true },
+              });
+              // const portdata = {
+              //   portID: portDoc.portID,
+              //   IMEI: imei,
+              //   portName: portDoc.portID,
+              //   http_port: portDoc.portHttp,
+              //   socks_port: portDoc.portSocks5,
+              //   proxy_login: portDoc.username,
+              //   proxy_password: portDoc.password,
+              //   PROXY_VALID_BEFORE: null,
+              //   bandlimin: portDoc.bandlimin || 0,
+              //   bandlimout: portDoc.bandlimout || 0,
+              //   QUOTA_TYPE: portDoc.quotaType || "daily",
+              //   bw_quota: portDoc.bw_quota || 0,
+              //   OS: portDoc.OS,
+              //   white_list: portDoc.ipWhitelist,
+              // };
+              // const store = await ProxySDK.storePort(auth, portdata);
+              // const apply = await ProxySDK.applyPortSettings(
+              //   auth,
+              //   portDoc.portID
+              // );
             }
           }
         }

@@ -1220,6 +1220,13 @@ const archievePort = async (req, res) => {
         .status(404)
         .json({ message: "Port not found", data: null, error: true });
     }
+    if (archieved && port.userId !== null) {
+      return res.status(400).json({
+        message: "Port is assigned to a user",
+        data: null,
+        error: true,
+      });
+    }
 
     port.isArchived = archieved;
     await port.save();
