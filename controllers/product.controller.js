@@ -102,10 +102,6 @@ const getProducts = async (req, res) => {
         }
       });
 
-      if (availableModemsList.length === 0) {
-        continue;
-      }
-
       allProducts.push({
         product,
         availableModems: availableModemsList.length,

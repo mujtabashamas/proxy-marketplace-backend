@@ -9,7 +9,7 @@ const serverSchema = new mongoose.Schema(
     password: { type: String, required: true },
     status: {
       type: String,
-      enum: ["Pending", "Processing", "Completed", "Failed"],
+      enum: ["Pending", "Processing", "Completed", "Failed", "Review"],
       default: "Pending",
     },
     failedReason: { type: String },
@@ -20,6 +20,8 @@ const serverSchema = new mongoose.Schema(
     notes: { type: String },
     lastPing: { type: Date },
     result: { type: Object },
+
+    isOnline: { type: Boolean },
     settings: {
       type: Object,
       default: {

@@ -414,6 +414,29 @@ async function syncServerCron(server) {
       baseURL: server.url,
     };
 
+    for (let i = 0; i < 5; i++) {
+      const test = await testServerConnection(
+        server.username,
+        server.password,
+        server.url
+      );
+      if (test) {
+        await serverModel.findByIdAndUpdate(server._id, {
+          $set: { isOnline: true },
+        });
+        break;
+      }
+      if (i === 4 && !test) {
+        await serverModel.findByIdAndUpdate(server._id, {
+          $set: { isOnline: false, status: "Review" },
+        });
+        await digitalProductModel.updateMany(
+          { serverId: server._id },
+          { $set: { status: "Review", isListed: false, isOnline: false } }
+        );
+      }
+    }
+
     const modemResponse = await ProxySDK.listModems(auth);
     if (!modemResponse.data || !Array.isArray(modemResponse.data)) {
       console.warn(`[syncServerAll] No modems found for server:`, server._id);
@@ -449,11 +472,11 @@ async function syncServerCron(server) {
         // });
 
         await modemModel.findByIdAndUpdate(modemDoc._id, {
-          $set: { status: "Review", isArchived: true },
+          $set: { status: "Review", isOnline: false },
         });
         await digitalProductModel.updateMany(
           { modemId: modemDoc._id },
-          { $set: { status: "Review", isArchived: true } }
+          { $set: { status: "Review", isOnline: false, isListed: false } }
         );
       }
     }
@@ -491,6 +514,7 @@ async function syncServerCron(server) {
           proxy_creds: modem.proxy_creds || {},
           android: modem.android || {},
           sourceServer: server._id,
+          isOnline: true,
         };
 
         if (modemDoc) {
@@ -537,6 +561,8 @@ async function syncServerCron(server) {
                 bandwidthlimout: 0,
                 bw_quota: 0,
                 quotaType: "daily",
+                isOnline: true,
+
                 // pricing: settings.pricing || {},
               };
 
@@ -631,29 +657,29 @@ async function syncServerCron(server) {
           for (const portDoc of portsDocs) {
             if (!modemPorts.find((port) => port.portID === portDoc.portID)) {
               await digitalProductModel.findByIdAndUpdate(portDoc._id, {
-                $set: { status: "Review", isArchived: true },
+                $set: { status: "Review", isOnline: false, isListed: false },
               });
-              // const portdata = {
-              //   portID: portDoc.portID,
-              //   IMEI: imei,
-              //   portName: portDoc.portID,
-              //   http_port: portDoc.portHttp,
-              //   socks_port: portDoc.portSocks5,
-              //   proxy_login: portDoc.username,
-              //   proxy_password: portDoc.password,
-              //   PROXY_VALID_BEFORE: null,
-              //   bandlimin: portDoc.bandlimin || 0,
-              //   bandlimout: portDoc.bandlimout || 0,
-              //   QUOTA_TYPE: portDoc.quotaType || "daily",
-              //   bw_quota: portDoc.bw_quota || 0,
-              //   OS: portDoc.OS,
-              //   white_list: portDoc.ipWhitelist,
-              // };
-              // const store = await ProxySDK.storePort(auth, portdata);
-              // const apply = await ProxySDK.applyPortSettings(
-              //   auth,
-              //   portDoc.portID
-              // );
+              const portdata = {
+                portID: portDoc.portID,
+                IMEI: imei,
+                portName: portDoc.portID,
+                http_port: portDoc.portHttp,
+                socks_port: portDoc.portSocks5,
+                proxy_login: portDoc.username,
+                proxy_password: portDoc.password,
+                PROXY_VALID_BEFORE: null,
+                bandlimin: portDoc.bandlimin || 0,
+                bandlimout: portDoc.bandlimout || 0,
+                QUOTA_TYPE: portDoc.quotaType || "daily",
+                bw_quota: portDoc.bw_quota || 0,
+                OS: portDoc.OS,
+                white_list: portDoc.ipWhitelist,
+              };
+              const store = await ProxySDK.storePort(auth, portdata);
+              const apply = await ProxySDK.applyPortSettings(
+                auth,
+                portDoc.portID
+              );
             }
           }
         }

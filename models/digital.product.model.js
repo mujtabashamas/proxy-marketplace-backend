@@ -37,6 +37,7 @@ const DigitalProductSchema = new Schema({
     type: String,
     default: "active",
   },
+  isOnline: { type: Boolean, default: false },
   ipResetTime: { type: Date },
   result: {
     type: Object,
