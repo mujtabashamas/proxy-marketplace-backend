@@ -53,6 +53,7 @@ const getProducts = async (req, res) => {
           )
           .map((product) => product._id);
         totalPorts += server?.digitalProducts?.length;
+
         product.availablePorts = availablePorts;
         product.totalPorts = totalPorts;
         await product.save();

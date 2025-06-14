@@ -3,6 +3,7 @@ const serverModel = require("../../models/server.model");
 const modemModel = require("../../models/modem.model");
 const userModel = require("../../models/user.model");
 const ProxySDK = require("../../proxy-sdk");
+const productModel = require("../../models/product.model");
 
 async function syncSubscriptionEnd() {
   const ports = await digitalProductModel.find({});
@@ -64,6 +65,15 @@ async function syncSubscriptionEnd() {
       port.ipResetTime = null;
       port.isListed = false;
       await port.save();
+
+      const updateProduct = await productModel.findById(port.productId);
+      if (updateProduct) {
+        updateProduct.assignedPorts = updateProduct.assignedPorts.filter(
+          (assignedPort) =>
+            assignedPort.portId.toString() !== port._id.toString()
+        );
+        await updateProduct.save();
+      }
     }
   }
 }

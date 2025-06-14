@@ -8,6 +8,7 @@ const Transaction = require("../models/transaction.model.js");
 const Server = require("../models/server.model.js");
 const modemModel = require("../models/modem.model.js");
 const ProxySDK = require("../proxy-sdk");
+const syncSubscriptionEnd = require("../service/tasks/sync-subscription-end");
 
 const {
   getNowPaymentsToken,
@@ -550,6 +551,8 @@ const getDigitalProducts = async (req, res) => {
         .status(404)
         .json({ message: "User not found", data: null, error: true });
     }
+
+    await syncSubscriptionEnd();
 
     const userProducts = await DigitalProduct.find({
       _id: { $in: user.digitalProducts },

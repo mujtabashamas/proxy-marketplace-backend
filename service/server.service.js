@@ -675,11 +675,9 @@ async function syncServerCron(server) {
                 OS: portDoc.OS,
                 white_list: portDoc.ipWhitelist,
               };
-              const store = await ProxySDK.storePort(auth, portdata);
-              const apply = await ProxySDK.applyPortSettings(
-                auth,
-                portDoc.portID
-              );
+              await ProxySDK.purgePort(auth, portDoc.portID);
+              await ProxySDK.storePort(auth, portdata);
+              await ProxySDK.applyPortSettings(auth, portDoc.portID);
             }
           }
         }
