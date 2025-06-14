@@ -1027,6 +1027,7 @@ const assignPorts = async (req, res) => {
           tenure,
           portId: port._id,
         });
+        product.availablePortsId.pull(port._id);
         product.availablePorts = Math.max(0, (product.availablePorts || 1) - 1);
         await product.save();
       }

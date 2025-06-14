@@ -552,7 +552,7 @@ const getDigitalProducts = async (req, res) => {
         .json({ message: "User not found", data: null, error: true });
     }
 
-    await syncSubscriptionEnd();
+    // await syncSubscriptionEnd();
 
     const userProducts = await DigitalProduct.find({
       _id: { $in: user.digitalProducts },
