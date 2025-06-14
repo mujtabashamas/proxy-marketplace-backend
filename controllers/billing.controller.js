@@ -120,6 +120,7 @@ const createUserPayment = async (req, res) => {
       return res.status(200).json({
         message: "Payment created",
         data: {
+          type: "payment",
           result: payment,
         },
         error: false,
