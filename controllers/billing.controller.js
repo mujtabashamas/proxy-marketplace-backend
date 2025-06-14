@@ -71,11 +71,9 @@ const createUserPayment = async (req, res) => {
     const { price } = req.body;
 
     if (user.paymentId) {
-      return res.status(400).json({
-        message: "User already has a payment in progress",
-        data: null,
-        error: true,
-      });
+      await Payment.findByIdAndDelete(user.paymentId);
+      user.paymentId = null;
+      await user.save();
     }
 
     let result = null;
@@ -122,7 +120,6 @@ const createUserPayment = async (req, res) => {
       return res.status(200).json({
         message: "Payment created",
         data: {
-          type: "payment",
           result: payment,
         },
         error: false,
@@ -322,7 +319,6 @@ const getStatus = async (req, res) => {
     return res.status(200).json({
       message: "Subscription status fetched successfully",
       data: {
-        type: "subscription",
         isSubscribed: user.isSubscribed,
         subscriptionExpiryDate: user.subscriptionExpiryDate,
         package: user.package,

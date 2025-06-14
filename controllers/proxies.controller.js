@@ -227,7 +227,8 @@ const purchaseDigitalProducts = async (req, res) => {
 
     const balance = await getUserBalance(user.nowPaymentAccountId);
     const balanceAmount =
-      balance.data?.result?.balances?.["usdtbsc"]?.amount || user.balance;
+      parseInt(balance.data?.result?.balances?.["usdtbsc"]?.amount) ||
+      parseInt(user.balance);
 
     // Check if user has enough balance
     if (balanceAmount < product.pricing[duration] * quantity) {
