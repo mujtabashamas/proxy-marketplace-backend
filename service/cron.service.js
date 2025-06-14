@@ -5,6 +5,7 @@ const syncAllServer = require("./tasks/sync-servers");
 const syncSubscriptionEnd = require("./tasks/sync-subscription-end");
 
 let serverSyncTaskRunning = false;
+let subscriptionSyncTaskRunning = false;
 
 async function scheduleServerSyncTask() {
   // console.log("runnnnn on")
@@ -15,10 +16,18 @@ async function scheduleServerSyncTask() {
   }
 }
 
-// Schedule a job to run every 1 min
-// cron.schedule('*/5 * * * *', scheduleServerSyncTask);
-// scheduleServerSyncTask();
-
-async function subscriptionEndTask() {
-  await syncSubscriptionEnd();
+async function scheduleSubscriptionSyncTask() {
+  if (!subscriptionSyncTaskRunning) {
+    subscriptionSyncTaskRunning = true;
+    await syncSubscriptionEnd();
+    subscriptionSyncTaskRunning = false;
+  }
 }
+
+// Schedule a job to run every 1 min
+cron.schedule("*/5 * * * *", scheduleServerSyncTask);
+scheduleServerSyncTask();
+
+// Schedule a job to run every 12 am
+cron.schedule("0 0 * * *", scheduleSubscriptionSyncTask);
+scheduleSubscriptionSyncTask();
