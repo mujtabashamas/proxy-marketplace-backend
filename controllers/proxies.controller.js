@@ -225,10 +225,7 @@ const purchaseDigitalProducts = async (req, res) => {
         .json({ message: "Product not found", data: null, error: true });
     }
 
-    const balance = await getUserBalance(user.nowPaymentAccountId);
-    const balanceAmount =
-      parseInt(balance.data?.result?.balances?.["usdtbsc"]?.amount) ||
-      parseInt(user.balance);
+    const balanceAmount = parseInt(user.balance);
 
     // Check if user has enough balance
     if (balanceAmount < product.pricing[duration] * quantity) {
@@ -236,45 +233,6 @@ const purchaseDigitalProducts = async (req, res) => {
         .status(400)
         .json({ message: "Insufficient balance", data: null, error: true });
     }
-
-    // Get NOW Payments token
-    const tokenResponse = await getNowPaymentsToken();
-    if (tokenResponse.error) {
-      return res.status(503).json({
-        message: "Payment service unavailable",
-        data: null,
-        error: true,
-      });
-    }
-
-    // Create transfer from user to system account
-    // const transferResponse = await createTransfer(
-    //   user,
-    //   tokenResponse.data,
-    //   product.prices[duration]
-    // );
-    // console.log(transferResponse);
-    // if (transferResponse.error) {
-    //   return NextResponse.json(
-    //     {
-    //       message: "Transfer failed: " + transferResponse.message,
-    //       data: null,
-    //       error: true,
-    //     },
-    //     { status: 500 }
-    //   );
-    // }
-
-    // Store transfer in database
-    // const transferData = new transferModel({
-    //   userId: user._id,
-    //   amount: product.prices[duration],
-    //   currency: "usdtbsc",
-    //   status: "completed",
-    //   result: transferResponse.data.result,
-    // });
-
-    // await transferData.save();
 
     // Find and assign a digital product from assigned servers
     let assignedDigitalProduct = null;
@@ -368,7 +326,7 @@ const purchaseDigitalProducts = async (req, res) => {
     user.digitalProducts.push(assignedDigitalProduct._id);
     user.assignedModems.push(assignedDigitalProduct.modemId);
     user.isSubscribed = true;
-    // user.transferId = transferData._id;
+
     await user.save();
 
     // Update product with new assigned port
@@ -403,8 +361,7 @@ const purchaseDigitalProducts = async (req, res) => {
       data: {
         product,
         assignedDigitalProduct,
-        // transferId: transferResponse.data.id,
-        // transfer: transferData,
+
         remainingBalance: user.balance,
         subscriptionExpiryDate: user.subscriptionExpiryDate,
       },
