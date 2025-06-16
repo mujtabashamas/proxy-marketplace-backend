@@ -305,55 +305,56 @@ const createProduct = async (req, res) => {
     let availablePorts = 0;
     let totalPorts = 0;
 
-    if (body.assignedServers.length === 0) {
-      return res.status(400).json({
-        data: null,
-        error: true,
-        message: "Product must have at least one server",
-      });
+    if (!body.assignedServers || body.assignedServers.length === 0) {
+      body.assignedServers = [];
     }
-    const assignedServers = body.assignedServers.map(async (serverId) => {
-      const server = await serverModel
-        .findById(serverId)
-        .populate("digitalProducts");
 
-      availablePorts += server?.digitalProducts?.filter(
-        (product) =>
-          product.isListed && product.userId === null && !product.isArchived
-      ).length;
-      totalPorts += server?.digitalProducts?.length;
-    });
+    if (body.assignedServers.length > 0) {
+      const assignedServers = body.assignedServers.map(async (serverId) => {
+        const server = await serverModel
+          .findById(serverId)
+          .populate("digitalProducts");
 
-    await Promise.all(assignedServers);
+        availablePorts += server?.digitalProducts?.filter(
+          (product) =>
+            product.isListed && product.userId === null && !product.isArchived
+        ).length;
+        totalPorts += server?.digitalProducts?.length;
+      });
+      await Promise.all(assignedServers);
+    }
 
     const product = await productModel.create({
       ...body,
+      assignedServers: body.assignedServers || [],
       availablePorts,
       totalPorts,
     });
 
-    await Promise.all(
-      body.assignedServers.map(async (serverId) => {
-        const server = await serverModel.findById(serverId);
-        server.productId = product._id;
-        await server.save();
+    if (body.assignedServers.length > 0) {
+      await Promise.all(
+        body.assignedServers.map(async (serverId) => {
+          const server = await serverModel.findById(serverId);
+          server.productId = product._id;
+          await server.save();
 
-        const digitalProducts = await digitalProductModel.find({
-          serverId: serverId,
-        });
-        product.availablePortsId.push(
-          ...digitalProducts
-            .filter((dp) => dp.isListed && dp.userId === null && !dp.isArchived)
-            .map((dp) => dp._id)
-        );
-        await product.save();
-        digitalProducts.forEach(async (digitalProduct) => {
-          digitalProduct.prices = body.prices;
-          digitalProduct.productId = product._id;
-          await digitalProduct.save();
-        });
-      })
-    );
+          const digitalProducts = await digitalProductModel.find({
+            serverId: serverId,
+          });
+          product.availablePortsId.push(
+            ...digitalProducts
+              .filter((dp) => dp.isListed && dp.userId === null && !dp.isArchived)
+              .map((dp) => dp._id)
+          );
+          await product.save();
+          digitalProducts.forEach(async (digitalProduct) => {
+            digitalProduct.prices = body.prices;
+            digitalProduct.productId = product._id;
+            await digitalProduct.save();
+          });
+        })
+      );
+    }
 
     return res.status(201).json({
       message: "Product created successfully",
@@ -481,13 +482,13 @@ const updateProduct = async (request, res) => {
     let totalPorts = 0;
     const availablePortsIds = [];
 
-    if (body.assignedServers.length === 0) {
-      return res.status(400).json({
-        data: null,
-        error: true,
-        message: "Product must have at least one server",
-      });
-    }
+    // if (body.assignedServers.length === 0) {
+    //   return res.status(400).json({
+    //     data: null,
+    //     error: true,
+    //     message: "Product must have at least one server",
+    //   });
+    // }
 
     const currentProduct = await productModel
       .findById(id)
@@ -510,7 +511,7 @@ const updateProduct = async (request, res) => {
     const portIds = assignedPortsServers.map((id) => id.toString());
 
     // Check if all portIds exist in assignedServers
-    const allExist = portIds.every((id) => body.assignedServers.includes(id));
+    const allExist = portIds.every((id) => body.assignedServers && body.assignedServers.includes(id));
 
     if (!allExist) {
       return res.status(400).json({
@@ -522,57 +523,58 @@ const updateProduct = async (request, res) => {
 
     console.log("assignedPortsServers", assignedPortsServers);
 
-    const servers = await serverModel
-      .find({ productId: id })
-      .populate("digitalProducts");
-
-    servers.forEach(async (server) => {
-      server.productId = null;
-      server.digitalProducts.forEach(async (digitalProduct) => {
-        digitalProduct.productId = null;
-        await digitalProduct.save();
-      });
-      await server.save();
-    });
-
-    // Process each server sequentially to avoid parallel saves
-    for (const serverId of body.assignedServers) {
-      const server = await serverModel
-        .findById(serverId)
+    if (body.assignedServers && body.assignedServers.length > 0) {
+      const servers = await serverModel
+        .find({ productId: id })
         .populate("digitalProducts");
-      if (!server) continue;
 
-      server.productId = id;
-      await server.save();
-
-      // Update digital products
-      const digitalProducts = await digitalProductModel.find({
-        serverId: serverId,
+      servers.forEach(async (server) => {
+        server.productId = null;
+        server.digitalProducts.forEach(async (digitalProduct) => {
+          digitalProduct.productId = null;
+          await digitalProduct.save();
+        });
+        await server.save();
       });
 
-      for (const digitalProduct of digitalProducts) {
-        digitalProduct.prices = body.pricing;
-        digitalProduct.productId = id;
-        await digitalProduct.save();
+      // Process each server sequentially to avoid parallel saves
+      for (const serverId of body.assignedServers) {
+        const server = await serverModel
+          .findById(serverId)
+          .populate("digitalProducts");
+        if (!server) continue;
+
+        server.productId = id;
+        await server.save();
+
+        // Update digital products
+        const digitalProducts = await digitalProductModel.find({
+          serverId: serverId,
+        });
+
+        for (const digitalProduct of digitalProducts) {
+          digitalProduct.prices = body.pricing;
+          digitalProduct.productId = id;
+          await digitalProduct.save();
+        }
+
+        // Calculate available ports
+        const availableDigitalProducts = server.digitalProducts.filter(
+          (product) =>
+            product.isListed && product.userId === null && !product.isArchived
+        );
+
+        availablePorts += availableDigitalProducts.length;
+        totalPorts += server.digitalProducts.length;
+        availablePortsIds.push(...availableDigitalProducts.map((p) => p._id));
       }
-
-      // Calculate available ports
-      const availableDigitalProducts = server.digitalProducts.filter(
-        (product) =>
-          product.isListed && product.userId === null && !product.isArchived
-      );
-
-      availablePorts += availableDigitalProducts.length;
-      totalPorts += server.digitalProducts.length;
-      availablePortsIds.push(...availableDigitalProducts.map((p) => p._id));
     }
-
     // Update the product
     currentProduct.pricing = body.pricing;
     currentProduct.name = body.name;
     currentProduct.country = body.country;
     currentProduct.carrier = body.carrier;
-    currentProduct.assignedServers = body.assignedServers;
+    currentProduct.assignedServers = body.assignedServers || [];
     currentProduct.availablePorts = availablePorts;
     currentProduct.availablePortsId = availablePortsIds;
     currentProduct.totalPorts = totalPorts;
@@ -609,17 +611,17 @@ const deleteProduct = async (request, res) => {
         .json({ data: null, error: true, message: "Product not found" });
     }
 
-    for (const server of servers) {
-      server.productId = null;
-      await server.save();
-    }
-
     if (product.assignedPorts.length > 0) {
       return res.status(400).json({
         data: null,
         error: true,
         message: "Product has assigned ports",
       });
+    }
+
+    for (const server of servers) {
+      server.productId = null;
+      await server.save();
     }
 
     await productModel.findByIdAndDelete(id);
