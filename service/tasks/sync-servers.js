@@ -35,6 +35,6 @@ const syncAllServer = async () => {
   });
 
   return true;
-}
+};
 
 module.exports = syncAllServer;

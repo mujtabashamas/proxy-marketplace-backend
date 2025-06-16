@@ -129,16 +129,14 @@ async function rebootModem(auth, imei) {
       "base64"
     );
 
-    const response = await axios.get(
-      `${baseURL}/modem/reboot?imei=${encodeURIComponent(imei)}`,
-      {
-        headers: {
-          Authorization: `Basic ${basicAuth}`,
-          Accept: "application/json",
-        },
-        timeout: 160000,
-      }
-    );
+    const response = await axios.get(`${baseURL}/modem/reboot?imei=${imei}`, {
+      headers: {
+        Authorization: `Basic ${basicAuth}`,
+        Accept: "application/json",
+      },
+      timeout: 160000,
+    });
+
     // const url = `${baseURL}/modem/reboot?imei=${encodeURIComponent(imei)}`;
     // // add timeout 160 1secs
     // const res = await axios.get(url, {
@@ -429,7 +427,7 @@ async function resetModemByUsb(auth, imei) {
   const baseURL = normalizeBaseUrl(auth.baseURL);
   try {
     const res = await axios.get(
-      `${baseURL}/apix/usb_reset_modem_json?arg=${imei}`,
+      `${baseURL}/apix/usb_reset_modem_json?arg=${imei.imei.imei}`,
       {
         auth: {
           username: auth.username,
@@ -437,6 +435,7 @@ async function resetModemByUsb(auth, imei) {
         },
       }
     );
+
     return {
       message: "Modem reset by USB successfully",
       data: res.data,

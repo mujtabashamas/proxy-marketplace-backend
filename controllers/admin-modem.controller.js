@@ -172,7 +172,7 @@ const resetByUsb = async (req, res) => {
         username: serverConfig.username,
         password: serverConfig.password,
       },
-      imei
+      { imei }
     );
 
     if (result.error) {
