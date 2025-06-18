@@ -53,7 +53,7 @@ const getAnalytics = async (req, res) => {
     const totalRevenue =
       revenueAggregation.length > 0 ? revenueAggregation[0].totalRevenue : 0;
 
-    const analyticsData = {
+    let analyticsData = {
       totalUsers,
       subscribedUsers,
       pendingTransfers,
@@ -75,8 +75,19 @@ const getAnalytics = async (req, res) => {
     console.log(payments);
 
     const transactions = await transactionModel.find({
-      type: { $ne: "Manual Adjustment" },
+      notes: { $in: ["refund", "Refund"] },
     });
+
+    console.log("transactions");
+    console.log(transactions);
+
+    if (transactions.length > 0) {
+      analyticsData.totalRevenue -= transactions.reduce(
+        (total, transaction) => total + transaction.amount,
+        0
+      );
+    }
+
     const users = await userModel.find({});
 
     return res.status(200).json({

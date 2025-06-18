@@ -35,7 +35,7 @@ const getPort = async (req, res) => {
     }
     const digitalProduct = await DigitalProduct.findOne({
       portID,
-    });
+    }).populate("serverId");
 
     if (digitalProduct && digitalProduct.length <= 0) {
       return res
@@ -162,8 +162,21 @@ const createPort = async (req, res) => {
       baseURL: server.url,
     };
 
+    // Purge the port
+    const purgeResult = await ProxySDK.purgePort(auth, portData.portID);
+
+    if (purgeResult.error) {
+      return res.status(500).json({
+        message: purgeResult.message || "Failed to purge port",
+        data: null,
+        error: purgeResult.error,
+      });
+    }
+
     // Step 1: Store the port data
     const storeResult = await ProxySDK.storePort(auth, portData);
+
+    console.log(storeResult);
 
     if (storeResult.error) {
       return res.status(500).json({
@@ -331,8 +344,105 @@ const resetIP = async (req, res) => {
   }
 };
 
+const resetByUsb = async (req, res) => {
+  try {
+    // Get the IMEI from the request body
+    const imei = req.body.imei;
+    if (!imei) {
+      return res
+        .status(400)
+        .json(
+          { message: "IMEI is required", data: null, error: true },
+          { status: 400 }
+        );
+    }
+
+    const modem = await modemModel.findOne({ imei });
+    if (!modem) {
+      return res
+        .status(404)
+        .json({ message: "Modem not found", data: null, error: true });
+    }
+
+    const serverConfig = await serverModel.findOne({
+      _id: modem.sourceServer,
+    });
+
+    const product = await DigitalProduct.findOne({
+      modemId: modem._id,
+    });
+
+    if (!product) {
+      return res
+        .status(404)
+        .json({ message: "Product not found", data: null, error: true });
+    }
+
+    if (product?.ipResetTime?.getTime() > Date.now() - 10 * 60 * 1000) {
+      const nextResetTime =
+        Number(product.ipResetTime?.getTime()) + 10 * 60 * 1000;
+      const remainingTime = Math.ceil(
+        (nextResetTime - Date.now()) / (60 * 1000)
+      );
+
+      return res.status(400).json({
+        error: `You must wait ${remainingTime} minutes before you can reset this proxy again`,
+        data: null,
+        message: `You must wait ${remainingTime} minutes before you can reset this proxy again`,
+      });
+    }
+
+    if (!serverConfig) {
+      return res
+        .status(404)
+        .json({ message: "Server not found", data: null, error: true });
+    }
+
+    const modemImei = {
+      imei: { imei: modem.imei },
+    };
+
+    console.log(modemImei);
+
+    // Call the SDK function to reset the modem
+    const result = await ProxySDK.resetModemByUsb(
+      {
+        baseURL: serverConfig.url,
+        username: serverConfig.username,
+        password: serverConfig.password,
+      },
+      modemImei
+    );
+
+    if (result.error) {
+      return res
+        .status(500)
+        .json({ message: result.message, data: null, error: true });
+    }
+
+    if (product) {
+      product.ipResetTime = new Date();
+      await product.save();
+    }
+
+    return res.status(200).json({
+      message: "Modem reset successfully",
+      data: result.data,
+      error: false,
+    });
+  } catch (error) {
+    console.error("Error resetting modem:", error);
+    return res.status(500).json({
+      message: "Failed to reset modem",
+      data: null,
+      error: error.message || error,
+    });
+  }
+};
+
 module.exports = {
   getPort,
   createPort,
   resetIP,
+  resetByUsb,
 };

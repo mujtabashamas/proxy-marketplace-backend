@@ -7,6 +7,7 @@ const Transfer = require("../models/transfer.model.js");
 const Transaction = require("../models/transaction.model.js");
 const Server = require("../models/server.model.js");
 const modemModel = require("../models/modem.model.js");
+
 const ProxySDK = require("../proxy-sdk");
 const syncSubscriptionEnd = require("../service/tasks/sync-subscription-end");
 
@@ -269,31 +270,31 @@ const purchaseDigitalProducts = async (req, res) => {
             .status(404)
             .json({ message: "Modem not found", data: null, error: true });
         }
-        const resetResponse2 = await ProxySDK.setRotationTime(
-          auth,
-          modem.imei,
-          modem.nick,
-          0
-        );
-        if (resetResponse2.error) {
-          return res.status(500).json({
-            message: "Failed to reset port rotation time",
-            data: null,
-            error: true,
-          });
-        }
+        // const resetResponse2 = await ProxySDK.setRotationTime(
+        //   auth,
+        //   modem.imei,
+        //   modem.nick,
+        //   0
+        // );
+        // if (resetResponse2.error) {
+        //   return res.status(500).json({
+        //     message: "Failed to reset port rotation time",
+        //     data: null,
+        //     error: true,
+        //   });
+        // }
 
-        const applyModem = await ProxySDK.applyModemSettings(auth, modem.imei);
-        if (applyModem.error) {
-          return res.status(500).json({
-            message: "Failed to apply modem settings",
-            data: null,
-            error: true,
-          });
-        }
+        // const applyModem = await ProxySDK.applyModemSettings(auth, modem.imei);
+        // if (applyModem.error) {
+        //   return res.status(500).json({
+        //     message: "Failed to apply modem settings",
+        //     data: null,
+        //     error: true,
+        //   });
+        // }
 
-        digitalProduct.rotationEnabled = false;
-        digitalProduct.rotationIntervalMinutes = 0;
+        // digitalProduct.rotationEnabled = false;
+        // digitalProduct.rotationIntervalMinutes = 0;
 
         digitalProduct.userId = user._id;
         digitalProduct.expiry = new Date(
@@ -389,7 +390,7 @@ const rotationTimer = async (req, res) => {
     const { id, IMEI, name, rotationTime } = req.body;
     console.log("\nRotation Time:", id, IMEI, name, rotationTime);
 
-    const modem = await Modem.findOne({ imei: IMEI });
+    const modem = await modemModel.findOne({ imei: IMEI });
 
     if (!modem) {
       return res

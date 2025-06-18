@@ -170,7 +170,6 @@ const deposits = async (req, res) => {
     }).sort({ createdAt: -1 }); // Sort by newest first
     // --- Fetch Transactions ---
     const transactions = await Transaction.find({
-      type: { $ne: "Manual Adjustment" },
       userId: userId,
     })
       .sort({ createdAt: -1 })

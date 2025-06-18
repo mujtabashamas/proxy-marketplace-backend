@@ -543,6 +543,10 @@ async function syncServerCron(server) {
 
               const domain = port.http_creds.split(":")[1].replace("//", "");
 
+              const existingProduct = await digitalProductModel.findOne({
+                portID: port.portID,
+              });
+
               const portDetails = {
                 // country: port.country || "USA",
                 carrier: port.carrier || modem.provider || "Unknown",
@@ -557,22 +561,24 @@ async function syncServerCron(server) {
                 proxyType: "mobile",
                 status: "active",
                 result: port || {},
-                bandwidthlimin: port?.bandlimin || 0,
-                bandwidthlimout: port?.bandlimout || 0,
-                bw_quota: port?.bw_quota || 0,
-                quotaType: port?.QUOTA_TYPE || "daily",
+                // bandwidthlimin: port?.bandlimin || ,
+                // bandwidthlimout: port?.bandlimout,
+                // bw_quota: port?.bw_quota,
+                // quotaType: port?.QUOTA_TYPE,
                 isOnline: true,
 
                 // pricing: settings.pricing || {},
               };
 
-              const existingProduct = await digitalProductModel.findOne({
-                portID: port.portID,
-              });
-
-              if (existingProduct?.isArchived) {
+              if (
+                existingProduct?.isArchived ||
+                portDetails?.portHttp >= 9000 ||
+                portDetails?.portHttp <= 8000 ||
+                portDetails?.portSocks5 >= 6000 ||
+                portDetails?.portSocks5 <= 5000
+              ) {
                 console.warn(
-                  `[syncServerAll] Skipping archived product:`,
+                  `[syncServerAll] Skipping archived or random port:`,
                   existingProduct
                 );
                 continue;
@@ -605,18 +611,49 @@ async function syncServerCron(server) {
               // }
               let portProduct;
               if (existingProduct) {
-                await digitalProductModel.findByIdAndUpdate(
-                  existingProduct._id,
-                  {
-                    $set: {
-                      ...portDetails,
-                      modemId: modemDoc._id,
-                      serverId: server._id,
-                      lastUpdated: new Date(),
-                    },
-                  }
-                );
-                portProduct = existingProduct;
+                if (existingProduct.userId) {
+                  await digitalProductModel.findByIdAndUpdate(
+                    existingProduct._id,
+                    {
+                      $set: {
+                        ...portDetails,
+                        modemId: modemDoc._id,
+                        serverId: server._id,
+                        lastUpdated: new Date(),
+                      },
+                    }
+                  );
+                  portProduct = existingProduct;
+                } else {
+                  await digitalProductModel.findByIdAndUpdate(
+                    existingProduct._id,
+                    {
+                      $set: {
+                        ...portDetails,
+                        bandwidthlimin:
+                          existingProduct?.bandwidthlimin ||
+                          server?.settings?.downloadSpeed ||
+                          0,
+                        bandwidthlimout:
+                          existingProduct?.bandwidthlimout ||
+                          server?.settings?.uploadSpeed ||
+                          0,
+                        bw_quota:
+                          existingProduct?.bw_quota ||
+                          server?.settings?.bw_quota ||
+                          0,
+                        quotaType:
+                          existingProduct?.quotaType ||
+                          server?.settings?.quotaType ||
+                          "daily",
+                        modemId: modemDoc._id,
+                        serverId: server._id,
+                        lastUpdated: new Date(),
+                      },
+                    }
+                  );
+                  portProduct = existingProduct;
+                }
               } else {
                 const createdProduct = await digitalProductModel.create({
                   ...portDetails,
@@ -656,6 +693,18 @@ async function syncServerCron(server) {
           });
           for (const portDoc of portsDocs) {
             if (!modemPorts.find((port) => port.portID === portDoc.portID)) {
+              if (
+                portDoc?.portHttp >= 9000 ||
+                portDoc?.portHttp <= 8000 ||
+                portDoc?.portSocks5 >= 6000 ||
+                portDoc?.portSocks5 <= 5000
+              ) {
+                console.warn(
+                  `[syncServerAll] Skipping archived or random port product:`,
+                  portDoc
+                );
+                continue;
+              }
               await digitalProductModel.findByIdAndUpdate(portDoc._id, {
                 $set: { status: "Review", isOnline: false, isListed: false },
               });
@@ -675,7 +724,7 @@ async function syncServerCron(server) {
                 OS: portDoc.OS,
                 white_list: portDoc.ipWhitelist,
               };
-              await ProxySDK.purgePort(auth, portDoc.portID);
+              // await ProxySDK.purgePort(auth, portDoc.portID);
               await ProxySDK.storePort(auth, portdata);
               await ProxySDK.applyPortSettings(auth, portDoc.portID);
             }
