@@ -286,19 +286,19 @@ const resetIP = async (req, res) => {
       modemId: modem._id,
     });
 
-    if (digitalProduct?.ipResetTime?.getTime() > Date.now() - 10 * 60 * 1000) {
-      const nextResetTime =
-        Number(digitalProduct.ipResetTime?.getTime()) + 10 * 60 * 1000;
-      const remainingTime = Math.ceil(
-        (nextResetTime - Date.now()) / (60 * 1000)
-      );
+    // if (digitalProduct?.ipResetTime?.getTime() > Date.now() - 10 * 60 * 1000) {
+    //   const nextResetTime =
+    //     Number(digitalProduct.ipResetTime?.getTime()) + 10 * 60 * 1000;
+    //   const remainingTime = Math.ceil(
+    //     (nextResetTime - Date.now()) / (60 * 1000)
+    //   );
 
-      return res.status(400).json({
-        error: `You must wait ${remainingTime} minutes before you can reset this proxy again`,
-        data: null,
-        message: `You must wait ${remainingTime} minutes before you can reset this proxy again`,
-      });
-    }
+    //   return res.status(400).json({
+    //     error: `You must wait ${remainingTime} minutes before you can reset this proxy again`,
+    //     data: null,
+    //     message: `You must wait ${remainingTime} minutes before you can reset this proxy again`,
+    //   });
+    // }
 
     if (!modem) {
       return res.status(404).json({ error: "Modem not found" });
@@ -324,10 +324,10 @@ const resetIP = async (req, res) => {
         .json({ error: result.message, details: result.error });
     }
 
-    if (digitalProduct) {
-      digitalProduct.ipResetTime = new Date();
-      await digitalProduct.save();
-    }
+    // if (digitalProduct) {
+    //   digitalProduct.ipResetTime = new Date();
+    //   await digitalProduct.save();
+    // }
 
     return res.status(200).json({
       message: result.message,

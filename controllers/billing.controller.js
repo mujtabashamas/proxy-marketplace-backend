@@ -1,6 +1,7 @@
 const User = require("../models/user.model");
 const Payment = require("../models/payment.model");
 const Transaction = require("../models/transaction.model");
+const axios = require("axios");
 
 const {
   getNowPaymentsToken,
@@ -68,7 +69,16 @@ const createUserPayment = async (req, res) => {
       });
     }
 
-    const { price } = req.body;
+    const { price, currency } = req.body;
+    if (!price || !currency) {
+      return res.status(400).json({
+        message: "Invalid request",
+        data: null,
+        error: true,
+      });
+    }
+
+    console.log(price, currency);
 
     if (user.paymentId) {
       await Payment.findByIdAndDelete(user.paymentId);
@@ -92,7 +102,7 @@ const createUserPayment = async (req, res) => {
       const paymentResult = await createDirectPayment({
         price_amount: price,
         price_currency: "usd",
-        pay_currency: "usdtbsc",
+        pay_currency: currency,
       });
       if (paymentResult.error) {
         return res.status(500).json({
@@ -381,6 +391,31 @@ const nowPaymentWebhook = async (req, res) => {
   }
 };
 
+const getCurrency = async (req, res) => {
+  try {
+    const response = await axios.get(
+      "https://api.nowpayments.io/v1/currencies",
+      {
+        headers: {
+          "x-api-key": process.env.NOW_PAYMENTS_API_KEY,
+        },
+      }
+    );
+    return res.status(200).json({
+      message: "Currency fetched successfully",
+      data: response.data,
+      error: false,
+    });
+  } catch (error) {
+    console.error("Error getting currency:", error);
+    return res.status(500).json({
+      message: "Internal server error",
+      data: null,
+      error: true,
+    });
+  }
+};
+
 module.exports = {
   createUserPayment,
   deposits,
@@ -388,4 +423,5 @@ module.exports = {
   getStatus,
   getUserBalance,
   nowPaymentWebhook,
+  getCurrency,
 };
