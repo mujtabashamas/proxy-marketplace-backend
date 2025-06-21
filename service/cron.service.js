@@ -25,8 +25,8 @@ async function scheduleSubscriptionSyncTask() {
 }
 
 // Schedule a job to run every 5 min
-cron.schedule("*/5 * * * *", scheduleServerSyncTask);
-scheduleServerSyncTask();
+// cron.schedule("*/5 * * * *", scheduleServerSyncTask);
+// scheduleServerSyncTask();
 
 // Schedule a job to run every 5 min
 cron.schedule("*/5 * * * *", scheduleSubscriptionSyncTask);
