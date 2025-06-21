@@ -69,8 +69,14 @@ async function syncSubscriptionEnd() {
       if (updateProduct) {
         updateProduct.assignedPorts = updateProduct.assignedPorts.filter(
           (assignedPort) =>
-            assignedPort.portId.toString() !== port._id.toString()
+            assignedPort.portId
+              .map((id) => id.toString())
+              .includes(port._id.toString())
         );
+        if (port.isListed) {
+          updateProduct.availablePortsId.push(port._id);
+          updateProduct.availablePorts += 1;
+        }
         await updateProduct.save();
       }
     }
