@@ -11,10 +11,10 @@ const transactionSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Product",
     },
-    digitalProductId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "DigitalProduct",
-    },
+    // digitalProductId: {
+    //   type: mongoose.Schema.Types.ObjectId,
+    //   ref: "DigitalProduct",
+    // },
     type: {
       type: String,
       required: true,
@@ -31,11 +31,18 @@ const transactionSchema = new mongoose.Schema(
       enum: ["success", "failed", "pending"],
       default: "success",
     },
-    assignedPort: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "DigitalProduct",
-    },
-    serverId: { type: mongoose.Schema.Types.ObjectId, ref: "Server" },
+    assignedPort: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "DigitalProduct",
+      },
+    ],
+    serverId: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Server",
+      },
+    ],
     meta: { type: Object, default: {} },
     notes: { type: String },
   },

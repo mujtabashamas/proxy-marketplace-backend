@@ -63,7 +63,6 @@ async function syncSubscriptionEnd() {
       port.userId = null;
       port.expiry = null;
       port.ipResetTime = null;
-      port.isListed = false;
       await port.save();
 
       const updateProduct = await productModel.findById(port.productId);
