@@ -558,6 +558,7 @@ async function syncServerCron(server) {
                 portSocks5: parseInt(port.SOCKS_PORT) || 0,
                 username: port.LOGIN || "proxy",
                 password: port.PASSWORD || "proxy",
+                expirationDate: port.PROXY_VALID_BEFORE,
                 proxyType: "mobile",
                 status: "active",
                 result: port || {},

@@ -116,10 +116,10 @@ const deleteModem = async (req, res) => {
     }
 
     // Delete the modem
-    await modemModel.findByIdAndUpdate(modemId, {
-      $set: { isArchived: true },
-    });
-    // await modemModel.findByIdAndDelete(modemId);
+    // await modemModel.findByIdAndUpdate(modemId, {
+    //   $set: { isArchived: true },
+    // });
+    await modemModel.findByIdAndDelete(modemId);
 
     return res.status(200).json({
       message: "Modem and associated ports deleted successfully",

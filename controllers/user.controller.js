@@ -282,9 +282,12 @@ const resetIP = async (req, res) => {
     }
 
     const modem = await modemModel.findOne({ imei });
+    console.log("modem", modem);
     const digitalProduct = await DigitalProduct.findOne({
       modemId: modem._id,
     });
+
+    console.log("digitalProduct", digitalProduct);
 
     // if (digitalProduct?.ipResetTime?.getTime() > Date.now() - 10 * 60 * 1000) {
     //   const nextResetTime =
