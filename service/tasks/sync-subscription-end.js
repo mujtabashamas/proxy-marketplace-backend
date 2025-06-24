@@ -63,15 +63,20 @@ async function syncSubscriptionEnd() {
       port.userId = null;
       port.expiry = null;
       port.ipResetTime = null;
-      port.isListed = false;
       await port.save();
 
       const updateProduct = await productModel.findById(port.productId);
       if (updateProduct) {
         updateProduct.assignedPorts = updateProduct.assignedPorts.filter(
           (assignedPort) =>
-            assignedPort.portId.toString() !== port._id.toString()
+            assignedPort.portId
+              .map((id) => id.toString())
+              .includes(port._id.toString())
         );
+        if (port.isListed) {
+          updateProduct.availablePortsId.push(port._id);
+          updateProduct.availablePorts += 1;
+        }
         await updateProduct.save();
       }
     }

@@ -44,12 +44,18 @@ const getProducts = async (req, res) => {
           .populate("digitalProducts");
         availablePorts += server?.digitalProducts?.filter(
           (product) =>
-            product.isListed && product.userId === null && !product.isArchived
+            product.isListed &&
+            product.userId === null &&
+            !product.isArchived &&
+            product.isOnline
         ).length;
         product.availablePortsId = server?.digitalProducts
           .filter(
             (product) =>
-              product.isListed && product.userId === null && !product.isArchived
+              product.isListed &&
+              product.userId === null &&
+              !product.isArchived &&
+              product.isOnline
           )
           .map((product) => product._id);
         totalPorts += server?.digitalProducts?.length;

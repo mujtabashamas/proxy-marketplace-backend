@@ -263,12 +263,18 @@ const getProducts = async (req, res) => {
           .populate("digitalProducts");
         availablePorts += server?.digitalProducts?.filter(
           (product) =>
-            product.isListed && product.userId === null && !product.isArchived
+            product.isListed &&
+            product.userId === null &&
+            !product.isArchived &&
+            product.isOnline
         ).length;
         product.availablePortsId = server?.digitalProducts
           .filter(
             (product) =>
-              product.isListed && product.userId === null && !product.isArchived
+              product.isListed &&
+              product.userId === null &&
+              !product.isArchived &&
+              product.isOnline
           )
           .map((product) => product._id);
         totalPorts += server?.digitalProducts?.length;
@@ -317,7 +323,10 @@ const createProduct = async (req, res) => {
 
         availablePorts += server?.digitalProducts?.filter(
           (product) =>
-            product.isListed && product.userId === null && !product.isArchived
+            product.isListed &&
+            product.userId === null &&
+            !product.isArchived &&
+            product.isOnline
         ).length;
         totalPorts += server?.digitalProducts?.length;
       });
@@ -343,7 +352,13 @@ const createProduct = async (req, res) => {
           });
           product.availablePortsId.push(
             ...digitalProducts
-              .filter((dp) => dp.isListed && dp.userId === null && !dp.isArchived)
+              .filter(
+                (dp) =>
+                  dp.isListed &&
+                  dp.userId === null &&
+                  !dp.isArchived &&
+                  dp.isOnline
+              )
               .map((dp) => dp._id)
           );
           await product.save();
@@ -504,24 +519,23 @@ const updateProduct = async (request, res) => {
     let assignedPortsServers = [];
 
     currentProduct.assignedPorts.forEach((port) => {
-      assignedPortsServers.push(port.portId.serverId);
+      assignedPortsServers.push(port.portId.map((p) => p.serverId));
     });
 
     // Convert ObjectIds to strings
     const portIds = assignedPortsServers.map((id) => id.toString());
 
     // Check if all portIds exist in assignedServers
-    const allExist = portIds.every((id) => body.assignedServers && body.assignedServers.includes(id));
+    const allExist = portIds.map((id) => body.assignedServers.includes(id));
+    console.log("allExist", allExist);
 
-    if (!allExist) {
+    if (allExist.length > 0 && !allExist.includes(true)) {
       return res.status(400).json({
         data: null,
         error: true,
         message: "Can not remove assigned ports server from product",
       });
     }
-
-    console.log("assignedPortsServers", assignedPortsServers);
 
     if (body.assignedServers && body.assignedServers.length > 0) {
       const servers = await serverModel
@@ -561,7 +575,10 @@ const updateProduct = async (request, res) => {
         // Calculate available ports
         const availableDigitalProducts = server.digitalProducts.filter(
           (product) =>
-            product.isListed && product.userId === null && !product.isArchived
+            product.isListed &&
+            product.userId === null &&
+            !product.isArchived &&
+            product.isOnline
         );
 
         availablePorts += availableDigitalProducts.length;

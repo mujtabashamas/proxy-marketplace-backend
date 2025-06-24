@@ -193,8 +193,6 @@ const purchaseDigitalProducts = async (req, res) => {
   try {
     const user = req.user;
 
-    console.log(user);
-
     if (!user) {
       return res
         .status(404)
@@ -203,7 +201,7 @@ const purchaseDigitalProducts = async (req, res) => {
 
     // Get product ID from request body
     const body = req.body;
-    const { productId, duration, quantity } = body;
+    const { productId, duration, quantity, proxyQuantity } = body;
 
     if (!productId || !mongoose.Types.ObjectId.isValid(productId)) {
       return res
@@ -236,83 +234,97 @@ const purchaseDigitalProducts = async (req, res) => {
     }
 
     // Find and assign a digital product from assigned servers
-    let assignedDigitalProduct = null;
+    let assignedDigitalProducts = [];
     for (const serverId of product.assignedServers) {
-      const digitalProduct = await DigitalProduct.findOne({
-        serverId,
-        userId: null,
-        isListed: true,
-        isArchived: false,
-      });
-      if (digitalProduct) {
-        const server = await Server.findById(serverId);
-        const auth = {
-          baseURL: server.url,
-          username: server.username,
-          password: server.password,
+      for (let i = 0; i < proxyQuantity; i++) {
+        const query = {
+          serverId,
+          userId: null,
+          isListed: true,
+          isArchived: false,
         };
-        const response = ProxySDK.resetPortBandwidth(
-          auth,
-          digitalProduct.portID
-        );
-        if (response.error) {
-          return res.status(500).json({
-            message: "Failed to reset port bandwidth",
-            data: null,
-            error: true,
+
+        // Only add modemId condition if assignedModems is not empty
+        if (user.assignedModems && user.assignedModems.length > 0) {
+          query.modemId = { $nin: user.assignedModems };
+        } else {
+          // If no assigned modems, just check that modemId is not null
+          query.modemId = { $ne: null };
+        }
+
+        const digitalProduct = await DigitalProduct.findOne(query);
+        if (digitalProduct) {
+          // const server = await Server.findById(serverId);
+          // const auth = {
+          //   baseURL: server.url,
+          //   username: server.username,
+          //   password: server.password,
+          // };
+          // const response = ProxySDK.resetPortBandwidth(
+          //   auth,
+          //   digitalProduct.portID
+          // );
+          // if (response.error) {
+          //   return res.status(500).json({
+          //     message: "Failed to reset port bandwidth",
+          //     data: null,
+          //     error: true,
+          //   });
+          // }
+          const modem = await modemModel.findOne({
+            _id: digitalProduct.modemId,
           });
+          if (!modem) {
+            return res
+              .status(404)
+              .json({ message: "Modem not found", data: null, error: true });
+          }
+          // const resetResponse2 = await ProxySDK.setRotationTime(
+          //   auth,
+          //   modem.imei,
+          //   modem.nick,
+          //   0
+          // );
+          // if (resetResponse2.error) {
+          //   return res.status(500).json({
+          //     message: "Failed to reset port rotation time",
+          //     data: null,
+          //     error: true,
+          //   });
+          // }
+
+          // const applyModem = await ProxySDK.applyModemSettings(auth, modem.imei);
+          // if (applyModem.error) {
+          //   return res.status(500).json({
+          //     message: "Failed to apply modem settings",
+          //     data: null,
+          //     error: true,
+          //   });
+          // }
+
+          // digitalProduct.rotationEnabled = false;
+          // digitalProduct.rotationIntervalMinutes = 0;
+
+          digitalProduct.userId = user._id;
+          digitalProduct.expiry = new Date(
+            new Date().getTime() +
+              (duration === "daily"
+                ? quantity * 24 * 60 * 60 * 1000
+                : duration === "weekly"
+                ? quantity * 7 * 24 * 60 * 60 * 1000
+                : duration === "monthly"
+                ? quantity * 30 * 24 * 60 * 60 * 1000
+                : 0)
+          );
+          await digitalProduct.save();
+          assignedDigitalProducts.push(digitalProduct);
         }
-        const modem = await modemModel.findOne({
-          _id: digitalProduct.modemId,
-        });
-        if (!modem) {
-          return res
-            .status(404)
-            .json({ message: "Modem not found", data: null, error: true });
-        }
-        // const resetResponse2 = await ProxySDK.setRotationTime(
-        //   auth,
-        //   modem.imei,
-        //   modem.nick,
-        //   0
-        // );
-        // if (resetResponse2.error) {
-        //   return res.status(500).json({
-        //     message: "Failed to reset port rotation time",
-        //     data: null,
-        //     error: true,
-        //   });
-        // }
-
-        // const applyModem = await ProxySDK.applyModemSettings(auth, modem.imei);
-        // if (applyModem.error) {
-        //   return res.status(500).json({
-        //     message: "Failed to apply modem settings",
-        //     data: null,
-        //     error: true,
-        //   });
-        // }
-
-        // digitalProduct.rotationEnabled = false;
-        // digitalProduct.rotationIntervalMinutes = 0;
-
-        digitalProduct.userId = user._id;
-        digitalProduct.expiry = new Date(
-          new Date().getTime() +
-            (duration === "daily"
-              ? quantity * 24 * 60 * 60 * 1000
-              : duration === "weekly"
-              ? quantity * 7 * 24 * 60 * 60 * 1000
-              : duration === "monthly"
-              ? quantity * 30 * 24 * 60 * 60 * 1000
-              : 0)
-        );
-        await digitalProduct.save();
-        assignedDigitalProduct = digitalProduct;
+      }
+      if (assignedDigitalProducts.length === proxyQuantity) {
         break;
       }
     }
-    if (!assignedDigitalProduct) {
+    if (!assignedDigitalProducts.length) {
       return res.status(400).json({
         message: "No available proxy for this product",
         data: null,
@@ -320,12 +332,15 @@ const purchaseDigitalProducts = async (req, res) => {
       });
     }
 
-    console.log(assignedDigitalProduct);
+    console.log(assignedDigitalProducts);
 
     // Update user balance and add product to user's products
-    user.balance = balanceAmount - product.pricing[duration] * quantity;
-    user.digitalProducts.push(assignedDigitalProduct._id);
-    user.assignedModems.push(assignedDigitalProduct.modemId);
+    user.balance =
+      balanceAmount - product.pricing[duration] * quantity * proxyQuantity;
+    user.digitalProducts.push(...assignedDigitalProducts.map((dp) => dp._id));
+    user.assignedModems.push(
+      ...assignedDigitalProducts.map((dp) => dp.modemId)
+    );
     user.isSubscribed = true;
 
     await user.save();
@@ -333,9 +348,9 @@ const purchaseDigitalProducts = async (req, res) => {
     // Update product with new assigned port
     product.assignedPorts.push({
       userId: user._id,
-      price: product.pricing[duration] * quantity,
+      price: product.pricing[duration] * quantity * proxyQuantity,
       tenure: `${quantity} ${duration}`,
-      portId: assignedDigitalProduct._id,
+      portId: assignedDigitalProducts.map((dp) => dp._id),
     });
     product.availablePorts = product.availablePorts - quantity;
     await product.save();
@@ -344,16 +359,16 @@ const purchaseDigitalProducts = async (req, res) => {
     await Transaction.create({
       userId: user._id,
       productId: product._id,
-      digitalProductId: assignedDigitalProduct._id,
+      // digitalProductId: assignedDigitalProducts.map((dp) => dp._id),
       type: "purchase",
-      amount: product.pricing[duration] * quantity,
+      amount: product.pricing[duration] * quantity * proxyQuantity,
       currency: "USD",
       duration: `${quantity} ${duration}`,
       status: "success",
-      assignedPort: assignedDigitalProduct._id,
-      serverId: assignedDigitalProduct.serverId,
+      assignedPort: assignedDigitalProducts.map((dp) => dp._id),
+      serverId: assignedDigitalProducts.map((dp) => dp.serverId),
       meta: {
-        expiry: assignedDigitalProduct.expiry,
+        expiry: assignedDigitalProducts.map((dp) => dp.expiry),
       },
     });
 
@@ -361,7 +376,7 @@ const purchaseDigitalProducts = async (req, res) => {
       message: "Digital product purchased successfully",
       data: {
         product,
-        assignedDigitalProduct,
+        assignedDigitalProducts,
 
         remainingBalance: user.balance,
         subscriptionExpiryDate: user.subscriptionExpiryDate,

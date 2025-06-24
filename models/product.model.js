@@ -49,11 +49,13 @@ const ProductSchema = new Schema({
         type: String,
         required: true,
       },
-      portId: {
-        type: Schema.Types.ObjectId,
-        ref: "DigitalProduct",
-        required: true,
-      },
+      portId: [
+        {
+          type: Schema.Types.ObjectId,
+          ref: "DigitalProduct",
+          required: true,
+        },
+      ],
     },
   ],
   status: {

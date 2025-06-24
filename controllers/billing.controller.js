@@ -78,8 +78,6 @@ const createUserPayment = async (req, res) => {
       });
     }
 
-    console.log(price, currency);
-
     if (user.paymentId) {
       await Payment.findByIdAndDelete(user.paymentId);
       user.paymentId = null;
