@@ -501,13 +501,11 @@ async function syncServerCron(server) {
         }
         console.log(`[syncServerAll] Processing modem: ${imei}`);
         let modemDoc = await modemModel.findOne({ imei });
-        if (modemDoc?.isArchived) {
-          console.warn(`[syncServerAll] Skipping archived modem: ${imei}`);
-          await modemModel.findByIdAndUpdate(modemDoc._id, {
-            $set: { isOnline: true },
-          });
-          continue;
-        }
+        // if (modemDoc?.isArchived) {
+        //   console.warn(`[syncServerAll] Skipping archived modem: ${imei}`);
+
+        //   continue;
+        // }
 
         const modemData = {
           imei,
@@ -586,31 +584,6 @@ async function syncServerCron(server) {
                 continue;
               }
 
-              // const portData = {
-              //   portID: port?.portID,
-              //   IMEI: imei,
-              //   portName: port?.portID,
-              //   http_port: portDetails.portHttp,
-              //   socks_port: portDetails.portSocks5,
-              //   proxy_login: port?.LOGIN,
-              //   proxy_password: port?.PASSWORD,
-              //   PROXY_VALID_BEFORE: null,
-              //   bandlimin:
-              //     port?.bandlimin || settings.defaultSettings.downloadLimit || 0,
-              //   bandlimout:
-              //     port?.bandlimout || settings.defaultSettings.uploadLimit || 0,
-              //   QUOTA_TYPE:
-              //     port?.QUOTA_TYPE ||
-              //     settings.defaultSettings.quotaType ||
-              //     "daily",
-              //   bw_quota: port?.bw_quota || settings.defaultSettings.quota || 0,
-              // };
-              // Step 1: Store the port data
-              // const storeResult = await ProxySDK.storePort(auth, portData);
-              // console.log(storeResult);
-              // if (storeResult.error) {
-              //   console.error(`[syncServerAll] Error storing port for modem ${modem.imei}: `, storeResult);
-              // }
               let portProduct;
               if (existingProduct) {
                 if (existingProduct.userId) {
@@ -680,6 +653,7 @@ async function syncServerCron(server) {
                   $addToSet: { digitalProducts: portProduct._id },
                 });
               }
+              console.log("portProduct", portProduct);
             } catch (error) {
               // Ignore errors for ports
               console.error(
