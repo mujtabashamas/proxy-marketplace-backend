@@ -503,6 +503,9 @@ async function syncServerCron(server) {
         let modemDoc = await modemModel.findOne({ imei });
         if (modemDoc?.isArchived) {
           console.warn(`[syncServerAll] Skipping archived modem: ${imei}`);
+          await modemModel.findByIdAndUpdate(modemDoc._id, {
+            $set: { isOnline: true },
+          });
           continue;
         }
 
@@ -572,7 +575,6 @@ async function syncServerCron(server) {
               };
 
               if (
-                existingProduct?.isArchived ||
                 portDetails?.portHttp >= 9000 ||
                 portDetails?.portHttp <= 8000 ||
                 portDetails?.portSocks5 >= 6000 ||
@@ -583,6 +585,13 @@ async function syncServerCron(server) {
                   existingProduct
                 );
                 continue;
+              }
+
+              if (existingProduct?.isArchived) {
+                await digitalProductModel.findByIdAndUpdate(
+                  existingProduct._id,
+                  { $set: { isOnline: true } }
+                );
               }
 
               // const portData = {
