@@ -581,17 +581,9 @@ async function syncServerCron(server) {
                 portDetails?.portSocks5 <= 5000
               ) {
                 console.warn(
-                  `[syncServerAll] Skipping archived or random port:`,
-                  existingProduct
+                  `[syncServerAll] Skipping archived or random port:`
                 );
                 continue;
-              }
-
-              if (existingProduct?.isArchived) {
-                await digitalProductModel.findByIdAndUpdate(
-                  existingProduct._id,
-                  { $set: { isOnline: true } }
-                );
               }
 
               // const portData = {
