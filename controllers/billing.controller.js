@@ -84,17 +84,6 @@ const createUserPayment = async (req, res) => {
       await user.save();
     }
 
-    let result = null;
-    let token = await getNowPaymentsToken();
-    if (token.error) {
-      return res.status(500).json({
-        message: token.message,
-        data: null,
-        error: true,
-      });
-    }
-    token = token.data;
-
     try {
       // Always create a payment (remove transfer logic)
       const paymentResult = await createDirectPayment({
