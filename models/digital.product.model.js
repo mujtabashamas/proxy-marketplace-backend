@@ -27,8 +27,8 @@ const DigitalProductSchema = new Schema({
   }, // Pricing options in USD
   rotationEnabled: { type: Boolean, default: false },
   rotationIntervalMinutes: { type: Number, default: 0 }, // minutes
-  expirationDate: { type: Date },
-  expiry: { type: Date },
+  expirationDate: { type: Date, default: null },
+  expiry: { type: Date, default: null },
   bandwidthlimin: { type: Number, default: 0 }, // MB
   bandwidthlimout: { type: Number, default: 0 }, // MB
   bw_quota: { type: Number, default: 0 }, // MB
@@ -38,7 +38,7 @@ const DigitalProductSchema = new Schema({
     default: "active",
   },
   isOnline: { type: Boolean, default: false },
-  ipResetTime: { type: Date },
+  ipResetTime: { type: Date, default: null },
   result: {
     type: Object,
     default: {},

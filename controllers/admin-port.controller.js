@@ -660,7 +660,7 @@ const updatePort = async (req, res) => {
         modemId: modem._id,
         serverId: modem.sourceServer,
         portName: portData.portName,
-        expirationDate: portData?.PROXY_VALID_BEFORE || null,
+        expirationDate: portData?.PROXY_VALID_BEFORE === "None" ? null : portData?.PROXY_VALID_BEFORE,
       };
 
       // Update existing digital product
@@ -1134,10 +1134,10 @@ const getAssignPorts = async (req, res) => {
             port,
             assignedTo: user
               ? {
-                  _id: user._id,
-                  fullName: user.fullName,
-                  email: user.email,
-                }
+                _id: user._id,
+                fullName: user.fullName,
+                email: user.email,
+              }
               : null,
           },
           error: false,
